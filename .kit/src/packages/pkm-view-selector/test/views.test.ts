@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { collectViews, matchViews, type CommandLike } from "../src/views";
 
-const TASK_VIEWS = ["daily", "issues", "inbox", "organize", "scheduled", "someday", "routines", "groups", "members", "labels", "sidebar"];
+const TASK_VIEWS = ["daily", "issues", "inbox", "organize", "scheduled", "someday", "routines", "groups", "members", "labels"];
 const TEMPLATE_VIEWS = ["daily-list", "note-list", "source-list"];
 
 /** 今の pkm-task・pkm-template・pkm-updates が登録するコマンド（Obsidian は名前の前にプラグイン名を付ける） */
@@ -21,7 +21,6 @@ const COMMANDS: CommandLike[] = [
 	{ id: "pkm-task:open-groups", name: "PKM Task: Open Board groups", icon: "layout-grid" },
 	{ id: "pkm-task:open-members", name: "PKM Task: Open Members", icon: "users" },
 	{ id: "pkm-task:open-labels", name: "PKM Task: Open Labels", icon: "tag" },
-	{ id: "pkm-task:open-sidebar", name: "PKM Task: Open Tasks sidebar", icon: "check-square" },
 	{ id: "pkm-task:capture-issues", name: "PKM Task: Capture issues" },
 	{ id: "pkm-updates:open-view", name: "PKM Updates: Open PKM Updates", icon: "bell" },
 	{ id: "pkm-slide:open-list", name: "PKM Slide: Open Slides", icon: "presentation" },
@@ -38,7 +37,7 @@ const collect = (commands = COMMANDS, types = VIEW_TYPES, open = new Set<string>
 	);
 
 describe("collectViews（ADR-0072）", () => {
-	it("pkm-task の 11 個、pkm-template の 3 個、pkm-updates の 1 個、pkm-slide の 1 個を、View を開くコマンドだけ集める", () => {
+	it("pkm-task の 10 個、pkm-template の 3 個、pkm-updates の 1 個、pkm-slide の 1 個を、View を開くコマンドだけ集める", () => {
 		const entries = collect();
 		expect(entries.map((e) => e.viewType)).toEqual([...TASK_VIEWS.map((v) => `pkm-task-${v}`), ...TEMPLATE_VIEWS.map((v) => `pkm-template-${v}`), "pkm-updates-view", "pkm-slide-list"]);
 		expect(entries.map((e) => e.commandId)).not.toContain("pkm-template:open-todays-daily");
@@ -48,7 +47,6 @@ describe("collectViews（ADR-0072）", () => {
 	it("名前はプラグイン名と「Open 」を除いたもの。アイコンはコマンドのもの", () => {
 		const entries = collect();
 		expect(entries.find((e) => e.viewType === "pkm-task-groups")).toMatchObject({ name: "Board groups", plugin: "pkm-task", icon: "layout-grid" });
-		expect(entries.find((e) => e.viewType === "pkm-task-sidebar")?.name).toBe("Tasks sidebar");
 		expect(entries.find((e) => e.viewType === "pkm-template-note-list")?.name).toBe("Notes");
 		expect(entries.find((e) => e.viewType === "pkm-updates-view")).toMatchObject({ name: "PKM Updates", icon: "bell" });
 		expect(entries.find((e) => e.viewType === "pkm-slide-list")).toMatchObject({ name: "Slides", plugin: "pkm-slide", icon: "presentation" });

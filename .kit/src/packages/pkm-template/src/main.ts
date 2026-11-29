@@ -59,6 +59,15 @@ export default class PkmTemplatePlugin extends Plugin {
 			callback: () => void openToday(),
 		});
 
+		// ショートカットノート（ADR-0260）。リボンのボタンは pkm-ribbon が出す
+		this.addCommand({
+			id: "open-shortcuts",
+			name: "Open shortcuts",
+			icon: "layout-grid",
+			callback: () =>
+				void this.manager.openShortcuts().catch((err: unknown) => this.report("ショートカットのノートを開けませんでした", err)),
+		});
+
 		for (const spec of LIST_VIEWS) {
 			this.registerView(spec.type, preactViewCreator(spec, this.app));
 			this.addCommand({ id: `open-${spec.type.replace("pkm-template-", "")}`, name: `Open ${spec.title}`, icon: spec.icon, callback: () => void this.openView(spec.type) });

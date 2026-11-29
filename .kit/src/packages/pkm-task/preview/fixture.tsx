@@ -27,7 +27,6 @@ import { OrganizeView } from "../src/views/OrganizeView";
 import { RoutineListView } from "../src/views/RoutineListView";
 import { ProjectsView } from "../src/views/ProjectsView";
 import { ScheduledView } from "../src/views/ScheduledView";
-import { SidebarView } from "../src/views/SidebarView";
 import { SomedayView } from "../src/views/SomedayView";
 
 const t = localToday();
@@ -180,7 +179,6 @@ export const VIEWS: Record<string, FunctionComponent<{ ctx: never }>> = {
 	labels: LabelManagerView,
 	presets: PresetListView,
 	members: MemberListView,
-	sidebar: SidebarView,
 	forms: () => (
 		<div style={{ display: "grid", gap: "24px", padding: "16px" }}>
 			<DateForm initial={t} onSubmit={() => {}} />

@@ -1,4 +1,4 @@
-import { Notice, Platform, Plugin } from "obsidian";
+import { Notice, Platform, Plugin, type Workspace, type WorkspaceLeaf } from "obsidian";
 import { h } from "preact";
 import { loadPluginDataOrLegacy } from "../../shared/src/legacy-data.ts";
 import { openInNotePane, openListView } from "../../shared/src/list-pane.ts";
@@ -25,7 +25,6 @@ import { IssueListView } from "./views/IssueListView";
 import { OrganizeView } from "./views/OrganizeView";
 import { RoutineListView } from "./views/RoutineListView";
 import { ScheduledView } from "./views/ScheduledView";
-import { SidebarView } from "./views/SidebarView";
 import { SomedayView } from "./views/SomedayView";
 import { TasksNowDialog } from "./views/TasksNowDialog";
 
@@ -48,7 +47,8 @@ const VIEWS: ViewSpec[] = [
 	{ type: "pkm-task-presets", title: "Presets", icon: "copy-plus", component: PresetListView },
 ];
 
-const SIDEBAR_VIEW: ViewSpec = { type: "pkm-task-sidebar", title: "Tasks", icon: "check-square", component: SidebarView };
+/** 以前の Tasks サイドバー（ADR-0021）。ADR-0260 で削除した。端末のレイアウトに残ったタブを閉じるのに使う */
+const REMOVED_SIDEBAR_TYPE = "pkm-task-sidebar";
 
 export default class PkmTaskPlugin extends Plugin {
 	private store: TaskStore | null = null;
@@ -87,37 +87,22 @@ export default class PkmTaskPlugin extends Plugin {
 			report,
 		};
 
-		const openSidebar = async (reveal = true) => {
-			const { workspace } = this.app;
-			const existing = workspace.getLeavesOfType?.(SIDEBAR_VIEW.type)[0];
-			const leaf = existing ?? workspace.getLeftLeaf?.(false);
-			if (!leaf) return;
-			if (!existing) await leaf.setViewState({ type: SIDEBAR_VIEW.type, active: reveal });
-			if (reveal) await workspace.revealLeaf(leaf);
-		};
-
 		for (const spec of VIEWS) {
 			this.registerView(spec.type, preactViewCreator(spec, ctx));
 			this.addCommand({ id: `open-${spec.type.replace("pkm-task-", "")}`, name: `Open ${spec.title}`, icon: spec.icon, callback: () => void ctx.openView(spec.type) });
 		}
-		this.registerView(SIDEBAR_VIEW.type, preactViewCreator(SIDEBAR_VIEW, ctx));
-		this.addCommand({ id: "open-sidebar", name: "Open Tasks sidebar", icon: SIDEBAR_VIEW.icon, callback: () => void openSidebar(true) });
 		installTaskHeaders(ctx, this);
 		installSubCards(ctx, this);
 		// @issue などで探してリンクを入れ、本文のリンクをチップに描く（ADR-0194）
 		installLinkInsert(ctx, this);
 		this.addCommand({ id: "capture-issues", name: "Capture issues", callback: () => openCaptureModal(ctx) });
 		// リボンの「Tasks Now」（pkm-ribbon がこのコマンドを呼ぶ。ADR-0154）
-		this.addCommand({
-			id: "open-tasks-now",
-			name: "Open Tasks Now",
-			icon: "timer",
-			callback: () => {
-				const modal = new PreactModal(this.app, "Tasks Now", (_close, scope) => h(TasksNowDialog, { ctx, scope }));
-				modal.modalEl.addClass("vt-now-modal");
-				modal.open();
-			},
-		});
+		const openTasksNow = () => {
+			const modal = new PreactModal(this.app, "Tasks Now", (_close, scope) => h(TasksNowDialog, { ctx, scope }));
+			modal.modalEl.addClass("vt-now-modal");
+			modal.open();
+		};
+		this.addCommand({ id: "open-tasks-now", name: "Open Tasks Now", icon: "timer", callback: openTasksNow });
 		// リボンのボタン（Open Today、Capture issues）は pkm-ribbon が並びの表で出し、コマンドを呼ぶ（ADR-0029、ADR-0070）
 		// 記録中のタスクの数を、リボンの Tasks Now のバッジに出す（ADR-0154）。数が変わったときだけ pkm-ribbon に知らせる
 		let lastBadge: number | null = null;
@@ -130,11 +115,12 @@ export default class PkmTaskPlugin extends Plugin {
 			}),
 		);
 		// 記録中のタイマーを PC のステータスバーに出す（ADR-0075）
-		registerRunningStatusBar(this, store, { path: (path) => void ctx.openPath(path), sidebar: () => void openSidebar(true) });
+		// 2 つ以上なら Tasks Now を開く（Tasks サイドバーは ADR-0260 で削除した）
+		registerRunningStatusBar(this, store, { path: (path) => void ctx.openPath(path), now: openTasksNow });
 		this.addSettingTab(new TaskSettingTab(this.app, this, this.taskSettings, () => this.saveData(this.taskSettings)));
 		this.app.workspace.onLayoutReady(() => {
 			void store.load((ref) => this.registerEvent(ref)).catch((e) => ctx.report("タスクの索引を作れませんでした", e));
-			void openSidebar(false).catch((e) => ctx.report("サイドバーを開けませんでした", e));
+			closeRemovedSidebar(this.app.workspace);
 		});
 	}
 
@@ -164,4 +150,16 @@ export default class PkmTaskPlugin extends Plugin {
 			if (typeof name === "string" && name) this.taskSettings.deviceName = sanitizeDeviceName(name);
 		}
 	}
+}
+
+/**
+ * 以前の Tasks サイドバーのタブを閉じる（ADR-0260）。レイアウト（workspace.json）は端末ごとで git にないので、移行ではなく起動時に閉じる。
+ * View の登録がないタブは、Obsidian が状態（type）を残したまま空のビューで開くので、状態の type でも見る
+ */
+function closeRemovedSidebar(workspace: Workspace): void {
+	const stale: WorkspaceLeaf[] = [];
+	workspace.iterateAllLeaves((leaf) => {
+		if (leaf.view?.getViewType?.() === REMOVED_SIDEBAR_TYPE || leaf.getViewState?.().type === REMOVED_SIDEBAR_TYPE) stale.push(leaf);
+	});
+	for (const leaf of stale) leaf.detach();
 }

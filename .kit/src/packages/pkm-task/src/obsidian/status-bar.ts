@@ -2,7 +2,7 @@ import { setTooltip } from "obsidian";
 import { runningStatus } from "../core/running";
 import type { TaskStore } from "./store";
 
-/** 記録中のタイマーの更新間隔（サイドバーと同じ） */
+/** 記録中のタイマーの更新間隔 */
 const REFRESH_MS = 30_000;
 
 export interface RunningStatusBarHost {
@@ -13,9 +13,9 @@ export interface RunningStatusBarHost {
 
 /**
  * 記録中のタイマーを PC のステータスバーに出す（ADR-0075）。状態を見せるだけで、警告も停止もしない。
- * 押すと、1 つならそのノート、2 つ以上（か索引にないタスク）なら Tasks サイドバーを開く。スマホ版にはステータスバーがない
+ * 押すと、1 つならそのノート、2 つ以上（か索引にないタスク）なら Tasks Now を開く（ADR-0260）。スマホ版にはステータスバーがない
  */
-export function registerRunningStatusBar(host: RunningStatusBarHost, store: TaskStore, open: { path(path: string): void; sidebar(): void }): void {
+export function registerRunningStatusBar(host: RunningStatusBarHost, store: TaskStore, open: { path(path: string): void; now(): void }): void {
 	const el = host.addStatusBarItem();
 	el.addClass("mod-clickable", "pkm-task-running-status");
 	let path: string | null = null;
@@ -26,7 +26,7 @@ export function registerRunningStatusBar(host: RunningStatusBarHost, store: Task
 		el.setText(s?.text ?? "");
 		setTooltip(el, s?.tooltip ?? "", { placement: "top" });
 	};
-	el.addEventListener("click", () => (path ? open.path(path) : open.sidebar()));
+	el.addEventListener("click", () => (path ? open.path(path) : open.now()));
 	host.register(store.subscribe(render));
 	host.registerInterval(window.setInterval(render, REFRESH_MS));
 	render();

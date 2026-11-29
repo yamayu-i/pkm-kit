@@ -19,6 +19,7 @@ Object.assign(DocumentFragment.prototype,{createEl:proto.createEl});
 export class Notice { constructor(text:any){const el=document.createElement("div");el.className="notice";el.append(typeof text==="string"?document.createTextNode(text):text);document.querySelector("#wide")?.append(el)} hide(){} }
 export class TFile {path:string;basename:string;extension:string;stat={mtime:Date.now(),ctime:Date.now(),size:256};constructor(path=""){this.path=path;this.basename=path.split("/").pop()!.replace(/\.[^.]+$/,"");this.extension=path.split(".").pop()!} }
 export class TFolder {}
+export class MarkdownView {}
 export class Modal {
  scope={register(..._args:any[]){}};
  contentEl:any=document.createElement("div");modalEl:any=document.createElement("div");titleEl:any=document.createElement("h2");containerEl:any=this.modalEl;

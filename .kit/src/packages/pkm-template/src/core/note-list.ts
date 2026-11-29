@@ -16,8 +16,8 @@ export type SortOrder = "asc" | "desc";
 /** wiki のページの type（ADR-0026） */
 export const WIKI_TYPES: readonly string[] = ["concept", "entity", "topic", "answer"];
 
-/** pkm-task が自分のヘッダーを出す type */
-const TASK_TYPES: readonly string[] = ["issue", "routine", "member", "preset"];
+/** pkm-task が自分のヘッダーを出す type と、pkm-view-selector がヘッダーを出す shortcuts（ADR-0260） */
+const OTHER_HEADER_TYPES: readonly string[] = ["issue", "routine", "member", "preset", "shortcuts"];
 
 /** tmp/ の下のノートを除く。tmp/ はノートの規約の対象外なので、type があっても一覧に出さない（ADR-0045） */
 export function withoutTmp(notes: readonly NoteInfo[]): NoteInfo[] {
@@ -71,9 +71,12 @@ export function importedSourcePaths(notes: readonly NoteInfo[]): Set<string> {
 	return out;
 }
 
-/** pkm-template のヘッダーを出すか。issue・routine・member・preset は pkm-task のヘッダーがあるので出さない（ADR-0035, 0186） */
+/**
+ * pkm-template のヘッダーを出すか。issue・routine・member・preset は pkm-task のヘッダーがあるので出さない（ADR-0035, 0186）。
+ * shortcuts は pkm-view-selector がヘッダーを出す（ADR-0260）
+ */
 export function hasNoteHeader(path: string, frontmatter: Frontmatter | undefined): boolean {
 	const type = frontmatter?.type;
-	if (typeof type === "string" && TASK_TYPES.includes(type)) return false;
+	if (typeof type === "string" && OTHER_HEADER_TYPES.includes(type)) return false;
 	return !/^(issue|routine|member|preset)\/[^/]+\.md$/.test(path);
 }

@@ -23,6 +23,7 @@ import {SlidesView} from "../../pkm-slide/src/views/SlidesView.tsx";
 import {NotesView} from "../../pkm-slide/src/views/NotesView.tsx";
 import Ribbon from "../../pkm-ribbon/src/main.ts";
 import Selector from "../../pkm-view-selector/src/main.ts";
+import {groupShortcuts} from "../../pkm-view-selector/src/shortcuts.ts";
 import {ConflictsModal,ResolveConflictsModal,FileHistoryModal,SyncLogModal,PreviewModal} from "../../pkm-git/src/obsidian/modals.ts";
 import {PkmGitSettingTab,DEFAULT_SETTINGS} from "../../pkm-git/src/obsidian/settings.ts";
 import {mountFrame} from "../../pkm-html/src/ui/frame.ts";
@@ -45,7 +46,7 @@ const events={on:()=>({}),offref:noop};
 const app:any={
  vault:{...events,getMarkdownFiles:()=>empty?[]:files,getFiles:()=>empty?[]:[...files,new (TFile as any)("tmp/review.html")],getFileByPath:(p:string)=>files.find(f=>f.path===p)||(p.startsWith("issue/")?new (TFile as any)(p):null),getAbstractFileByPath:()=>null,cachedRead:async()=>"## Note\n\n相談先を確かめてから、手順を更新する。\n",read:async()=>"## Note\n\n相談先を確かめてから、手順を更新する。\n",adapter:{exists:async()=>false}},
  metadataCache:{...events,getFileCache:(f:any)=>({frontmatter:f.frontmatter}),resolvedLinks:{}},
- workspace:{...events,onLayoutReady:(fn:any)=>fn(),getLeavesOfType:()=>[],openLinkText:asyncNoop},
+ workspace:{...events,onLayoutReady:(fn:any)=>fn(),getLeavesOfType:()=>[],iterateAllLeaves:noop,getActiveViewOfType:()=>null,openLinkText:asyncNoop},
  fileManager:{trashFile:asyncNoop},loadLocalStorage:()=>[],saveLocalStorage:noop,
  commands:{commands:{"pkm-task:open-issues":{id:"pkm-task:open-issues",name:"Open Issues"},"pkm-template:open-notes":{id:"pkm-template:open-notes",name:"Open Notes"}},executeCommandById:()=>true},
  viewRegistry:{viewByType:{"pkm-task-issues":{},"pkm-template-notes":{}}},plugins:{getPlugin:()=>({getRibbonBadge:()=>3})}
@@ -59,7 +60,7 @@ if(provider==="task"){
  else if(screen==="timeline") draw(SubTimeline,{ctx,subs:store.index.subs("i-2"),scale:"day"});
  else if(screen==="now")draw(TasksNowDialog,{ctx});
  else if(screen==="capture")openCaptureModal(ctx as never);
- else if(screen==="status")registerRunningStatusBar(new (Plugin as any)(app),store as never,{path:noop,sidebar:noop});
+ else if(screen==="status")registerRunningStatusBar(new (Plugin as any)(app),store as never,{path:noop,now:noop});
  else {draw(VIEWS[screen!],{ctx});if(["board","pick","closing"].includes(screen!))setTimeout(()=>{root.querySelectorAll<HTMLButtonElement>(".vt-step")[screen==="pick"?1:2]?.click();if(screen==="closing")setTimeout(()=>root.querySelector<HTMLButtonElement>(".vt-board-foot .is-primary")?.click(),0)},0)}
 } else if(provider==="template"){
  const views:any={daily:DailyListView,notes:NoteListView,sources:SourceListView,tmp:TmpListView};
@@ -69,6 +70,13 @@ if(provider==="task"){
 } else if(provider==="updates"){
  const model:any={version:1,subscribe:()=>noop,since:null,sections:empty?[]:[{id:"issues",title:"Issues",command:"pkm-task:open-issues",items:[{path:"issue/i-1.md",title:"次の一歩を決める",updatedMs:Date.now()-3600000}]}],markViewed:asyncNoop};draw(UpdatesView,{app,model,deviceName:()=>"preview"});
 } else if(provider==="ribbon")new (Ribbon as any)(app).onload();
+else if(provider==="selector"&&screen==="shortcuts"){
+ // ショートカットノートのヘッダー（ADR-0260）。候補は各プラグインの View を開くコマンド
+ const views:[string,string,string][]=[["pkm-task","daily","Today:sun"],["pkm-task","inbox","Inbox:inbox"],["pkm-task","organize","Organize:layers"],["pkm-task","issues","Issues:list-todo"],["pkm-task","routines","Routines:repeat"],["pkm-template","daily-list","Daily notes:calendar-days"],["pkm-template","note-list","Notes:notebook"],["pkm-updates","view","PKM Updates:bell"],["pkm-slide","list","Slides:presentation"]];
+ const commands=Object.fromEntries(views.map(([p,v,n])=>{const [title,icon]=n.split(":");return [`${p}:open-${v}`,{id:`${p}:open-${v}`,name:`Open ${title}`,icon}]}));
+ const sc=new (Selector as any)({...app,commands:{commands,executeCommandById:()=>true},viewRegistry:{viewByType:Object.fromEntries(views.map(([p,v])=>[`${p}-${v}`,{}]))}});
+ root.className="vt-sc-header";sc.drawShortcuts(root,{title:"Shortcuts",groups:groupShortcuts(sc.collect())});
+}
 else if(provider==="selector"){const p=new (Selector as any)(app);p.onload();p.commands[0].callback()}
 else if(provider==="git"){
  if(screen==="conflicts")new ConflictsModal(app,"Unresolved conflicts",empty?[]:[{path:"note/plan.md",note:"両方の内容を残しています",actions:[{label:"Resolve",run:noop}]}]).open();

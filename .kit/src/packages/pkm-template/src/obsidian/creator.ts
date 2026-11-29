@@ -36,6 +36,9 @@ export interface LoadedTemplate {
 	datePrompts: string[];
 }
 
+/** ショートカットノートのパス（固定。ADR-0260） */
+export const SHORTCUTS_PATH = "shortcuts.md";
+
 export class TemplateManager {
 	constructor(private readonly app: App) {}
 
@@ -200,6 +203,23 @@ export class TemplateManager {
 		);
 		if (!template) throw new Error(`daily.md のテンプレートがありません（${TEMPLATE_DIR}/ にも ${UPSTREAM_TEMPLATE_DIR}/ にもない）`);
 		return this.createNoteFromTemplate({ template, titleInput: "", prompts: {}, now, open });
+	}
+
+	/**
+	 * ショートカットノート（Vault ルートの `shortcuts.md`）を開く。なければ shortcuts.md のテンプレートから作って開く（ADR-0260）。
+	 * ヘッダーのボタンは pkm-view-selector が描く
+	 */
+	async openShortcuts(now: Date = new Date()): Promise<TFile> {
+		const existing = this.app.vault.getFileByPath(SHORTCUTS_PATH);
+		if (existing) {
+			await openInNotePane(this.app.workspace, existing, { newTab: false, phone: Platform.isPhone });
+			return existing;
+		}
+		const { entries } = await this.loadConfig();
+		const entry = entries.find((e) => e.file === "shortcuts.md") ?? { file: "shortcuts.md", enabled: false, folder: "", fileNamePattern: "shortcuts" };
+		const template = await this.loadTemplate(entry);
+		if (!template) throw new Error(`shortcuts.md のテンプレートがありません（${TEMPLATE_DIR}/ にも ${UPSTREAM_TEMPLATE_DIR}/ にもない）`);
+		return this.createNoteFromTemplate({ template, titleInput: "", prompts: {}, now });
 	}
 
 	fileExists(path: string): boolean {

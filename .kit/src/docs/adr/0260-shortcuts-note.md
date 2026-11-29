@@ -36,7 +36,7 @@
 
 ### 4. リボン
 
-- pkm-view-selector にコマンド「Open shortcuts」（`pkm-view-selector:open-shortcuts`、アイコン `layout-grid`）を足す。`shortcuts.md` をノートペインに開く。なければテンプレートから作ってから開く（`created` と `updated` を入れる）
+- pkm-template にコマンド「Open shortcuts」（`pkm-template:open-shortcuts`、アイコン `layout-grid`）を足す。`shortcuts.md` をノートペインに開く。なければテンプレートから作ってから開く（`created` と `updated` を入れる）。今日のデイリーノートを開くコマンドと同じく、テンプレートの展開は pkm-template が持つ。ヘッダーを描くのは pkm-view-selector で、どちらも相手を import しない
 - pkm-ribbon の並びの表（`core/buttons.ts`）に、このコマンドのボタンを足す。位置は先頭（今日のデイリーノートの前）
 
 ### 5. 子への影響

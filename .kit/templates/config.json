@@ -73,6 +73,12 @@
       "fileNamePattern": "{{id:p}}"
     },
     {
+      "file": "shortcuts.md",
+      "enabled": false,
+      "folder": "",
+      "fileNamePattern": "shortcuts"
+    },
+    {
       "file": "index.md",
       "enabled": false,
       "folder": "wiki",

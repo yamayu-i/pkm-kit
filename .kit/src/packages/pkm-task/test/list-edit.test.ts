@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { duePatch, reschedulePatch, scheduledPatch } from "../src/core/actions";
 import { issueStatusPatch } from "../src/core/transition";
 import { emptyBoard, markCarried, routineResults } from "../src/core/board";
-import { TaskIndex, emptyVaultData, sidebarCounts } from "../src/core/index";
+import { TaskIndex, emptyVaultData } from "../src/core/index";
 import { parseRepeat, serializeRepeat } from "../src/core/repeat";
 import { parseIssue, parseRoutine, type Issue } from "../src/core/schema";
 import { parseWorklog } from "../src/core/worklog";
@@ -94,45 +94,5 @@ describe("routine 画面（ADR-0018）", () => {
 		const now = Date.parse("2026-11-01T12:00:00+09:00");
 		expect(index.routineEffort("r-1", now)).toEqual({ total: 90, days: 2, average: 45 });
 		expect(index.routineEffort("r-2", now)).toEqual({ total: 0, days: 0, average: null });
-	});
-});
-
-describe("左サイドバーの件数集計（ADR-0021）", () => {
-	it("各 View の件数を返す", () => {
-		const r1 = parseRoutine("routine/r-1.md", {
-			type: "routine",
-			id: "r-1",
-			summary: "毎日",
-			repeat: { every: "day" },
-			start: "2026-10-01",
-		}).value!;
-		const r2 = parseRoutine("routine/r-2.md", {
-			type: "routine",
-			id: "r-2",
-			summary: "停止中",
-			repeat: { every: "day" },
-			start: "2026-10-01",
-			active: false,
-		}).value!;
-		const index = new TaskIndex({
-			...emptyVaultData(),
-			issues: [
-				issue({ id: "i-1", created: "2026-10-20T09:00:00+09:00" }), // inbox
-				issue({ id: "i-2", scheduled: ["2026-11-01"], clarified: true }), // today scheduled
-				issue({ id: "i-3", deadline: "2026-10-31", clarified: true }), // dead
-				issue({ id: "i-4", status: "someday", revisit: "2026-10-31" }), // someday (organize queue)
-				issue({ id: "i-5", status: "closed" }), // closed
-			],
-			routines: [r1, r2],
-		});
-		expect(sidebarCounts(index, "2026-11-01")).toEqual({
-			daily: 3, // dead(1: i-3) + scheduled(1: i-2) + today board routine(1: r-1)
-			inbox: 1,
-			organize: 2, // inbox(i-1) + someday(i-4)
-			scheduled: 1, // i-2
-			issues: 3, // active issues: i-1, i-2, i-3
-			someday: 1, // i-4
-			routines: 1, // active routine: r-1
-		});
 	});
 });

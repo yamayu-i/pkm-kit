@@ -1,0 +1,112 @@
+/*
+ * pkm-view-selector（ADR-0072、ADR-0260）
+ * ルールは .kit/src/docs/design.md。値はすべてトークン（tokens.css。正本は packages/design/tokens.json）から取る。
+ * ビルドで tokens.css の後ろに連結して .obsidian/plugins/pkm-view-selector/styles.css にする。
+ */
+
+:is([class*="vt-sc-"], [class*="vt-sc-"] *):focus-visible {
+	outline: 2px solid var(--vt-focus-ring);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[class*="vt-sc-"],
+	[class*="vt-sc-"] * {
+		transition: none;
+		animation: none;
+	}
+}
+
+/* ---------- ショートカットノートのヘッダー（ADR-0260） ---------- */
+
+.vt-sc-header {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vt-space-16);
+	padding: var(--vt-space-8) var(--vt-space-16) var(--vt-space-16);
+	color: var(--vt-on-surface);
+}
+
+.vt-sc-title {
+	font-size: var(--vt-type-headline-small-size);
+	line-height: var(--vt-type-headline-small-line-height);
+	font-weight: var(--vt-type-headline-small-weight);
+	letter-spacing: var(--vt-type-headline-small-tracking);
+	overflow-wrap: anywhere;
+}
+
+.vt-sc-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vt-space-8);
+}
+
+.vt-sc-group-title {
+	color: var(--vt-on-surface-variant);
+	font-size: var(--vt-type-label-medium-size);
+	line-height: var(--vt-type-label-medium-line-height);
+	font-weight: var(--vt-type-label-medium-weight);
+	letter-spacing: var(--vt-type-label-medium-tracking);
+}
+
+.vt-sc-buttons {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+	gap: var(--vt-space-8);
+}
+
+.vt-sc-button {
+	display: flex;
+	align-items: center;
+	gap: var(--vt-space-12);
+	width: 100%;
+	height: 40px;
+	padding: 0 var(--vt-space-12);
+	border: 1px solid var(--vt-outline-variant);
+	border-radius: var(--vt-radius-m);
+	background: var(--vt-surface);
+	box-shadow: none;
+	color: var(--vt-on-surface);
+	font-family: inherit;
+	font-size: var(--vt-type-body-medium-size);
+	font-weight: var(--vt-weight-medium);
+	text-align: left;
+	cursor: pointer;
+	transition: transform var(--vt-duration-short2) var(--vt-easing-standard);
+}
+
+.vt-sc-button:hover {
+	border-color: var(--vt-outline);
+	background-image: linear-gradient(var(--vt-state-hover), var(--vt-state-hover));
+}
+
+.vt-sc-button:active {
+	transform: scale(var(--vt-scale-press-medium));
+}
+
+.vt-sc-icon {
+	display: inline-flex;
+	color: var(--vt-on-surface-variant);
+}
+
+.vt-sc-icon svg {
+	width: 16px;
+	height: 16px;
+}
+
+.vt-sc-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.vt-sc-empty {
+	color: var(--vt-on-surface-variant);
+	font-size: var(--vt-type-body-medium-size);
+}
+
+/* ヘッダーがタイトルを出すので、Properties 欄を隠す。ソースモードでは YAML をそのまま編集できる */
+.view-content:has(.vt-sc-header) .metadata-container:not(.mod-error) {
+	display: none;
+}

@@ -13,7 +13,7 @@ const catalog=JSON.parse(await readFile(join(here,"../catalog.json"),"utf8"));
 const screens=[...new Map(Object.values(catalog).flatMap(e=>e.screens).map(s=>[s.provider+"--"+s.screen,s])).values()];
 await mkdir(out,{recursive:true});await mkdir(join(root,"pkm-guide/ui"),{recursive:true});
 await esbuild.build({entryPoints:[join(here,"fixture.tsx")],outfile:join(out,"fixture.js"),bundle:true,format:"iife",jsx:"automatic",jsxImportSource:"preact",alias:{obsidian:join(here,"mock.ts")},plugins:[assetsPlugin],loader:{".html":"text",".css":"text",".svg":"text"},logLevel:"warning"});
-const packages=["pkm-task","pkm-template","pkm-updates","pkm-slide","pkm-diagram","pkm-ribbon","pkm-html"];
+const packages=["pkm-task","pkm-template","pkm-updates","pkm-slide","pkm-diagram","pkm-ribbon","pkm-html","pkm-view-selector"];
 const css=(await Promise.all(packages.map(p=>readFile(join(root,".kit/src/packages",p,"styles.css"),"utf8")))).join("\n");
 const snippet=await readFile(join(root,".obsidian/snippets/pkm-theme.css"),"utf8");
 const tokens=await readFile(join(root,".kit/src/packages/pkm-task/tokens.css"),"utf8");

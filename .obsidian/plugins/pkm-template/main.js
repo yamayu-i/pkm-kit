@@ -1460,6 +1460,7 @@ function nextTriggerSession(trigger, prev, update, doc, newId2) {
 }
 
 // src/obsidian/creator.ts
+var SHORTCUTS_PATH = "shortcuts.md";
 var TemplateManager = class {
   constructor(app) {
     this.app = app;
@@ -1606,6 +1607,22 @@ var TemplateManager = class {
     );
     if (!template) throw new Error(`daily.md \u306E\u30C6\u30F3\u30D7\u30EC\u30FC\u30C8\u304C\u3042\u308A\u307E\u305B\u3093\uFF08${TEMPLATE_DIR}/ \u306B\u3082 ${UPSTREAM_TEMPLATE_DIR}/ \u306B\u3082\u306A\u3044\uFF09`);
     return this.createNoteFromTemplate({ template, titleInput: "", prompts: {}, now, open });
+  }
+  /**
+   * ショートカットノート（Vault ルートの `shortcuts.md`）を開く。なければ shortcuts.md のテンプレートから作って開く（ADR-0260）。
+   * ヘッダーのボタンは pkm-view-selector が描く
+   */
+  async openShortcuts(now = /* @__PURE__ */ new Date()) {
+    const existing = this.app.vault.getFileByPath(SHORTCUTS_PATH);
+    if (existing) {
+      await openInNotePane(this.app.workspace, existing, { newTab: false, phone: import_obsidian3.Platform.isPhone });
+      return existing;
+    }
+    const { entries } = await this.loadConfig();
+    const entry = entries.find((e3) => e3.file === "shortcuts.md") ?? { file: "shortcuts.md", enabled: false, folder: "", fileNamePattern: "shortcuts" };
+    const template = await this.loadTemplate(entry);
+    if (!template) throw new Error(`shortcuts.md \u306E\u30C6\u30F3\u30D7\u30EC\u30FC\u30C8\u304C\u3042\u308A\u307E\u305B\u3093\uFF08${TEMPLATE_DIR}/ \u306B\u3082 ${UPSTREAM_TEMPLATE_DIR}/ \u306B\u3082\u306A\u3044\uFF09`);
+    return this.createNoteFromTemplate({ template, titleInput: "", prompts: {}, now });
   }
   fileExists(path) {
     return Boolean(this.app.vault.getFileByPath((0, import_obsidian3.normalizePath)(path)));
@@ -1936,7 +1953,7 @@ function openableInObsidian(ext) {
 
 // src/core/note-list.ts
 var WIKI_TYPES = ["concept", "entity", "topic", "answer"];
-var TASK_TYPES = ["issue", "routine", "member", "preset"];
+var OTHER_HEADER_TYPES = ["issue", "routine", "member", "preset", "shortcuts"];
 function withoutTmp(notes) {
   return notes.filter((n2) => !isTmpPath(n2.path));
 }
@@ -1981,7 +1998,7 @@ function importedSourcePaths(notes) {
 }
 function hasNoteHeader(path, frontmatter) {
   const type = frontmatter?.type;
-  if (typeof type === "string" && TASK_TYPES.includes(type)) return false;
+  if (typeof type === "string" && OTHER_HEADER_TYPES.includes(type)) return false;
   return !/^(issue|routine|member|preset)\/[^/]+\.md$/.test(path);
 }
 
@@ -3871,6 +3888,12 @@ var PkmTemplatePlugin = class extends import_obsidian19.Plugin {
       id: "open-todays-daily",
       name: "Open today's daily note",
       callback: () => void openToday()
+    });
+    this.addCommand({
+      id: "open-shortcuts",
+      name: "Open shortcuts",
+      icon: "layout-grid",
+      callback: () => void this.manager.openShortcuts().catch((err) => this.report("\u30B7\u30E7\u30FC\u30C8\u30AB\u30C3\u30C8\u306E\u30CE\u30FC\u30C8\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F", err))
     });
     for (const spec of LIST_VIEWS) {
       this.registerView(spec.type, preactViewCreator(spec, this.app));

@@ -100,6 +100,8 @@ function load({ commands = new Set(), plugins = {} }: Options = {}) {
 }
 
 const ORDER = [
+	// ショートカットノート（ADR-0260）
+	["layout-grid", "Open shortcuts", "pkm-template:open-shortcuts"],
 	["calendar", "Open today's daily note", "pkm-template:open-todays-daily"],
 	["sun", "Open Today", "pkm-task:open-daily"],
 	["timer", "Tasks Now", "pkm-task:open-tasks-now"],
@@ -137,9 +139,10 @@ describe.skipIf(!existsSync(bundlePath))("ビルド済み main.js（ADR-0029、A
 		for (const r of ribbon) r.run();
 		expect(notices).toHaveLength(ORDER.length);
 		expect(notices[0]).toContain("pkm-template");
-		expect(notices[2]).toContain("pkm-task");
-		expect(notices[3]).toContain("pkm-updates");
-		expect(notices[5]).toContain("pkm-git");
+		expect(notices[1]).toContain("pkm-template");
+		expect(notices[3]).toContain("pkm-task");
+		expect(notices[4]).toContain("pkm-updates");
+		expect(notices[6]).toContain("pkm-git");
 	});
 
 	describe("バッジ（ADR-0070 の 6）", () => {
@@ -156,7 +159,7 @@ describe.skipIf(!existsSync(bundlePath))("ビルド済み main.js（ADR-0029、A
 					},
 				},
 			});
-			const el = ribbon[3]!.el;
+			const el = ribbon.find((r) => r.title === "Open PKM Updates")!.el;
 			expect(el.badge()).toBeNull();
 			layoutReady();
 			expect(asked).toEqual(["pkm-updates:open-view"]);
