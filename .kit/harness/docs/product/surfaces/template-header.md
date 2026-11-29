@@ -13,6 +13,7 @@
 | source | タイトル、Origin（リンク）、Retrieved、取り込み先の wiki のページ |
 | concept / entity / topic / answer | タイトル、Sources、このページを指すリンクの数 |
 
+- タイトルの行の末尾に、AI に渡せる識別子（Vault ルートからのパス）をコピーする小さなボタンを置く。コマンド「Copy identifier of current note」は、ヘッダーの有無に関わらず開いている md の識別子をコピーする（issue などのタスク管理のデータは ID）
 - 表示だけ。ヘッダーのある type では Properties 欄を隠し、frontmatter はソースモードで編集する
 - Obsidian 標準のタイトルは隠している
 
@@ -22,7 +23,7 @@
 
 ## 根拠
 
-[ADR-0026](../../../../src/docs/adr/0026-note-views.md)、[ADR-0027](../../../../src/docs/adr/0027-hide-properties-english-labels.md)
+[ADR-0026](../../../../src/docs/adr/0026-note-views.md)、[ADR-0027](../../../../src/docs/adr/0027-hide-properties-english-labels.md)、[ADR-0264](../../../../src/docs/adr/0264-copy-identifier.md)
 
 ## 入力と制約
 

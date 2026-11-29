@@ -937,12 +937,12 @@ ADR へのリンク。
 <h3 id="surfaces-task-issue-screen-md--今の振る舞い">今の振る舞い</h3>
 <p>上から順に:</p>
 <ol>
-<li>created と更新日時（小さく）</li>
+<li>created と更新日時（小さく）。右端に、AI に渡せる識別子（<code>i-12</code> の ID）をコピーする小さなボタン（押すと Notice で知らせる）</li>
 <li>ID のバッジと summary（押して編集）</li>
 <li>status（メニュー）と status-detail。delegated なら委任先。その issue が出る一覧（Inbox・Next Action・Calendar・Tickler）と、サブを持つなら「Project」を、読み取り専用のバッジで出す（押しても何もしない。整理は Inbox・Organize で行う）。サブがすべて閉じた Project の status のボタンは Close（open の Project には Start を出さない）</li>
 <li>priority と label</li>
 <li>今日からの 7 日のストリップ（押すとその日を Calendar の日にする。もう一度押すと消す。「calendar &gt;」で先の日も選べる）、tickler（その日に Inbox に戻す。Project では、閉じていないサブの期間の始まりのいちばん早い日以前だけを選べ、期間がすでに始まっていれば理由を出して付けさせない）、soft deadline・deadline</li>
-<li>サブイシューの一覧（同じ Markdown に作る。題・状態・期間と依存を持ち、閉じたものは既定では隠す）。今日のボードに載せる Pick と、載った後の再生・停止を表示する。Pick は Next のサブ（open か in-progress で、Calendar の日がなく、親が Next で、今日が期間に入る）にだけ出し、期間がないか今日が期間の外のサブには、代わりに Timeline のボタンを出す（押すと何も書き換えず、Timeline でそのサブの行を目立たせる）。status のボタンの Start は、今日のボードに載せたものにだけ出す。Calendar の日を持つ issue にはサブを作れず、このカードを出さない。Timeline で期間と依存を見て直せる。サブは Calendar の日か期間のどちらか一方だけを持つ。Timeline では Calendar の日を菱形の印で出し、ドラッグか ← → で動かせる。1 日の棒と Calendar は、右クリック（モバイルは長押し）のメニュー（Make Calendar / Make 1-day period）か <code>C</code> キーで切り替える（2 日以上の棒は 1 日に縮めてから）。Edit と本文のカードでは、片方があるともう片方の欄を押せない（ADR-0255）。見積もりがなく期間が今日から 14 日のうちにかかるサブには、棒の右に「Estimate」の印を出し、押すと S・M・L から選んで保存する。サブの Edit と本文のカードには、見積もりのサイズのチップ（S 30m・M 2h・L 4h・XL は分けるよう促す）を置く。Inbox（未整理）の Project では、サブの期間を入れられない（Edit・本文のカードの欄は押せず、Timeline は棒を作れず動かせない。理由を出す）。Tickler が先の Project では、Tickler の日より前に始まる期間を置けない。Project を someday にするときは、消えるサブの期間と Calendar の日を並べた確認のダイアログを出す。見出しの Apply preset から<a href="#surfaces-task-presets-md">プリセット</a>を選ぶと、そのサブを末尾に足し、本文を issue の本文の末尾に追記する。サブの期間は Start と End の両方を持つか、どちらも持たない。Edit と本文のカードの Period の欄から 1 つのダイアログで始まりと終わりを続けて選び（入力言語でも書ける）、片方だけ・逆転は保存できない。見出しの数の右の一括の操作のボタンから、チェックしたサブをまとめて canceled にするか、期間と Calendar の日を消す（Select all but closed は closed・canceled 以外を選ぶ）</li>
+<li>サブイシューの一覧（同じ Markdown に作る。題・状態・期間と依存を持ち、閉じたものは既定では隠す）。今日のボードに載せる Pick と、載った後の再生・停止を表示する。サブの「More actions」のメニューには Edit・Copy identifier（合成キー <code>i-12#k3f9a2</code> をコピー）・Move up / down・Delete がある。Pick は Next のサブ（open か in-progress で、Calendar の日がなく、親が Next で、今日が期間に入る）にだけ出し、期間がないか今日が期間の外のサブには、代わりに Timeline のボタンを出す（押すと何も書き換えず、Timeline でそのサブの行を目立たせる）。status のボタンの Start は、今日のボードに載せたものにだけ出す。Calendar の日を持つ issue にはサブを作れず、このカードを出さない。Timeline で期間と依存を見て直せる。サブは Calendar の日か期間のどちらか一方だけを持つ。Timeline では Calendar の日を菱形の印で出し、ドラッグか ← → で動かせる。1 日の棒と Calendar は、右クリック（モバイルは長押し）のメニュー（Make Calendar / Make 1-day period）か <code>C</code> キーで切り替える（2 日以上の棒は 1 日に縮めてから）。Edit と本文のカードでは、片方があるともう片方の欄を押せない（ADR-0255）。見積もりがなく期間が今日から 14 日のうちにかかるサブには、棒の右に「Estimate」の印を出し、押すと S・M・L から選んで保存する。サブの Edit と本文のカードには、見積もりのサイズのチップ（S 30m・M 2h・L 4h・XL は分けるよう促す）を置く。Inbox（未整理）の Project では、サブの期間を入れられない（Edit・本文のカードの欄は押せず、Timeline は棒を作れず動かせない。理由を出す）。Tickler が先の Project では、Tickler の日より前に始まる期間を置けない。Project を someday にするときは、消えるサブの期間と Calendar の日を並べた確認のダイアログを出す。見出しの Apply preset から<a href="#surfaces-task-presets-md">プリセット</a>を選ぶと、そのサブを末尾に足し、本文を issue の本文の末尾に追記する。サブの期間は Start と End の両方を持つか、どちらも持たない。Edit と本文のカードの Period の欄から 1 つのダイアログで始まりと終わりを続けて選び（入力言語でも書ける）、片方だけ・逆転は保存できない。見出しの数の右の一括の操作のボタンから、チェックしたサブをまとめて canceled にするか、期間と Calendar の日を消す（Select all but closed は closed・canceled 以外を選ぶ）</li>
 <li>estimated（入力欄に単位付きで入れる。Enter か欄を離れると保存し、空にすると消す）、実績、残り。サブを持つ issue（Project）では、日付のストリップの場所に、estimated から登録済みのサブの estimated の合計（canceled は除く）を引いた「unallocated」を出す（負なら赤）。estimated がなければ「—」で、押すと estimated の入力欄が開く</li>
 <li>worklog（見出しに Pick（Next の issue だけ。Inbox・Calendar・Tickler・someday には出さない）、ボードに載った後は再生・停止。新しい順に 5 件ずつ。押して編集）</li>
 <li>本文（ふつうのエディタ。新しい issue は ToDo / Description / Note の見出し）</li>
@@ -951,7 +951,7 @@ ADR へのリンク。
 <h3 id="surfaces-task-issue-screen-md--使う概念">使う概念</h3>
 <p><a href="#concepts-task-issue-md">issue</a>、<a href="#concepts-task-status-md">status</a>、<a href="#concepts-task-do-date-md">Calendar</a>、<a href="#concepts-task-tickler-md">Tickler</a>、<a href="#concepts-task-deadline-md">deadline と soft deadline</a>、<a href="#concepts-task-estimate-md">estimated と実績</a>、<a href="#concepts-task-worklog-md">worklog とタイマー</a></p>
 <h3 id="surfaces-task-issue-screen-md--根拠">根拠</h3>
-<p><a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0008-ui-preact.md">ADR-0008</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0012-issue-screen.md">ADR-0012</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0017-date-input.md">ADR-0017</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0034-duration-input-auto-board-sticky-groups.md">ADR-0034</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0077-task-header-dom-mount.md">ADR-0077</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0210-gtd-list-badge-and-project-rules.md">ADR-0210</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0231-projects-timeline-and-load.md">ADR-0231</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0255-calendar-lane-and-sub-calendar-or-period.md">ADR-0255</a></p>
+<p><a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0008-ui-preact.md">ADR-0008</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0012-issue-screen.md">ADR-0012</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0017-date-input.md">ADR-0017</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0034-duration-input-auto-board-sticky-groups.md">ADR-0034</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0077-task-header-dom-mount.md">ADR-0077</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0210-gtd-list-badge-and-project-rules.md">ADR-0210</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0231-projects-timeline-and-load.md">ADR-0231</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0255-calendar-lane-and-sub-calendar-or-period.md">ADR-0255</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0264-copy-identifier.md">ADR-0264</a></p>
 <h3 id="surfaces-task-issue-screen-md--入力と制約">入力と制約</h3>
 <p>summary・status・priority・label、分単位の estimated、YYYY-MM-DD の日付を扱います。status-detail は 20 文字以内。サブの依存は同じ親の中で、循環させられません。</p>
 <h3 id="surfaces-task-issue-screen-md--操作と保存">操作と保存</h3>
@@ -1060,7 +1060,7 @@ ADR へのリンク。
 <li>場面: <a href="#jobs-task-work-md">作業しながら残す</a></li>
 </ul>
 <h3 id="surfaces-task-members-md--今の振る舞い">今の振る舞い</h3>
-<p>Members は委任先を一覧で探し、member ノートを開きます。member のヘッダーで本名、呼び名、alias、label を確認・編集します。委任した issue の一覧から、誰の返事を待っているかを辿れます。チームの共同作業や相手への通知を行う仕組みではありません。</p>
+<p>Members は委任先を一覧で探し、member ノートを開きます。member のヘッダーで本名、呼び名、alias、label を確認・編集します。ヘッダー右上の小さなボタンで、AI に渡せる識別子（<code>m-2</code> の ID）をコピーできます。委任した issue の一覧から、誰の返事を待っているかを辿れます。チームの共同作業や相手への通知を行う仕組みではありません。</p>
 <h3 id="surfaces-task-members-md--使う概念">使う概念</h3>
 <p><a href="#concepts-task-member-md">委任先</a>、<a href="#concepts-task-issue-md">issue</a></p>
 <h3 id="surfaces-task-members-md--根拠">根拠</h3>
@@ -1141,7 +1141,7 @@ ADR へのリンク。
 <li>場面: <a href="#jobs-task-work-md">作業しながら残す</a></li>
 </ul>
 <h3 id="surfaces-task-presets-md--今の振る舞い">今の振る舞い</h3>
-<p>プリセットは、サブイシューの題の一覧と本文のひとまとめです。Presets で一覧から探し、「Create preset」で名前を入れて作ります。作ると <code>preset/</code> のノートが開き、ヘッダーで名前とサブの題を直し、その下のエディタで本文を書きます。issue 画面の Sub-issues の見出しの「Apply preset」から選ぶと、そのサブが末尾に追加され、本文が issue の本文の末尾に追記されます。</p>
+<p>プリセットは、サブイシューの題の一覧と本文のひとまとめです。Presets で一覧から探し、「Create preset」で名前を入れて作ります。作ると <code>preset/</code> のノートが開き、ヘッダーで名前とサブの題を直し（右上の小さなボタンで、AI に渡せる識別子 <code>p-1</code> をコピーできる）、その下のエディタで本文を書きます。issue 画面の Sub-issues の見出しの「Apply preset」から選ぶと、そのサブが末尾に追加され、本文が issue の本文の末尾に追記されます。</p>
 <h3 id="surfaces-task-presets-md--使う概念">使う概念</h3>
 <p><a href="#concepts-task-sub-issue-md">サブイシュー</a>、<a href="#concepts-task-issue-md">issue</a>、<a href="#concepts-note-type-md">ノートの type</a></p>
 <h3 id="surfaces-task-presets-md--根拠">根拠</h3>
@@ -1194,7 +1194,7 @@ ADR へのリンク。
 </ul>
 <h3 id="surfaces-task-routine-screen-md--今の振る舞い">今の振る舞い</h3>
 <ol>
-<li>created と更新日時</li>
+<li>created と更新日時。右端に、AI に渡せる識別子（<code>r-3</code> の ID）をコピーする小さなボタン</li>
 <li>ID と summary（押して編集）、active のスイッチ</li>
 <li>くり返し、start、end</li>
 <li>category（default / closing。出す場所）、priority、label</li>
@@ -1207,7 +1207,7 @@ ADR へのリンク。
 <h3 id="surfaces-task-routine-screen-md--使う概念">使う概念</h3>
 <p><a href="#concepts-task-routine-md">routine</a>、<a href="#concepts-task-estimate-md">estimated と実績</a></p>
 <h3 id="surfaces-task-routine-screen-md--根拠">根拠</h3>
-<p><a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0010-routine.md">ADR-0010</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0018-list-edit-routine-screen.md">ADR-0018</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0021-routine-effort-and-sidebar.md">ADR-0021</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0077-task-header-dom-mount.md">ADR-0077</a></p>
+<p><a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0010-routine.md">ADR-0010</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0018-list-edit-routine-screen.md">ADR-0018</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0021-routine-effort-and-sidebar.md">ADR-0021</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0077-task-header-dom-mount.md">ADR-0077</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0264-copy-identifier.md">ADR-0264</a></p>
 <h3 id="surfaces-task-routine-screen-md--入力と制約">入力と制約</h3>
 <p>繰り返しの every・interval・on、開始日・終了日、有効かどうか、見積もりを扱います。routine 自体に issue の status や期限はありません。</p>
 <h3 id="surfaces-task-routine-screen-md--操作と保存">操作と保存</h3>
@@ -1382,13 +1382,14 @@ ADR へのリンク。
 </ul>
 <h3 id="surfaces-template-header-md--今の振る舞い">今の振る舞い</h3>
 <div class="table-scroll" tabindex="0" role="region" aria-label="表"><table><thead><tr><th>type</th><th>出すもの</th></tr></thead><tbody><tr><td>daily</td><td><code>2026-11-01 SUN</code> の形の日付と、日曜始まりの 7 枠（その日を強調。表示だけ）</td></tr><tr><td>note</td><td>タイトル、Tags、Created</td></tr><tr><td>source</td><td>タイトル、Origin（リンク）、Retrieved、取り込み先の wiki のページ</td></tr><tr><td>concept / entity / topic / answer</td><td>タイトル、Sources、このページを指すリンクの数</td></tr></tbody></table></div><ul>
+<li>タイトルの行の末尾に、AI に渡せる識別子（Vault ルートからのパス）をコピーする小さなボタンを置く。コマンド「Copy identifier of current note」は、ヘッダーの有無に関わらず開いている md の識別子をコピーする（issue などのタスク管理のデータは ID）</li>
 <li>表示だけ。ヘッダーのある type では Properties 欄を隠し、frontmatter はソースモードで編集する</li>
 <li>Obsidian 標準のタイトルは隠している</li>
 </ul>
 <h3 id="surfaces-template-header-md--使う概念">使う概念</h3>
 <p><a href="#concepts-note-type-md">ノートの type</a></p>
 <h3 id="surfaces-template-header-md--根拠">根拠</h3>
-<p><a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0026-note-views.md">ADR-0026</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0027-hide-properties-english-labels.md">ADR-0027</a></p>
+<p><a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0026-note-views.md">ADR-0026</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0027-hide-properties-english-labels.md">ADR-0027</a>、<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0264-copy-identifier.md">ADR-0264</a></p>
 <h3 id="surfaces-template-header-md--入力と制約">入力と制約</h3>
 <p>frontmatter の type に応じた表示です。値のない項目は出しません。daily の日付はファイル名から決めます。</p>
 <h3 id="surfaces-template-header-md--操作と保存">操作と保存</h3>
