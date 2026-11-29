@@ -53,7 +53,6 @@ ADR へのリンク。
 | [Labels](task-labels.md) | View |
 | [Presets とプリセット画面](task-presets.md) | View・画面 |
 | [Capture issues](task-capture.md) | コマンド |
-| [Tasks サイドバー](task-sidebar.md) | View（左サイドバー） |
 | [記録中のステータスバー](task-status-bar.md) | ステータスバー（PC） |
 | [MCP と task-coach](task-mcp.md) | MCP・手順 |
 
@@ -95,6 +94,7 @@ ADR へのリンク。
 |---|---|
 | [リボン](ribbon.md) | リボン |
 | [Find and open a View](view-selector.md) | コマンド |
+| [ショートカットノート](shortcuts.md) | 画面（ノート）・リボン |
 | [一覧ペインとノートペイン](layout-panes.md) | 画面の配置 |
 | [PKM Git](git-sync.md) | コマンド・リボン |
 | [上流の更新の取り込み](kit-upgrade.md) | 手順 |

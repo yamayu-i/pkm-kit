@@ -1,7 +1,7 @@
 # Today
 
 - 種類: View
-- 開き方: リボンの「Open Today」、[Tasks サイドバー](task-sidebar.md)、コマンド。[一覧ペイン](layout-panes.md)に開く
+- 開き方: リボンの「Open Today」、[ショートカットノート](shortcuts.md)、コマンド。[一覧ペイン](layout-panes.md)に開く
 - 場面: [朝の計画](../jobs/task-plan-day.md)、[一日の締め](../jobs/task-close-day.md)
 
 ## 今の振る舞い

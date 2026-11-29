@@ -1,7 +1,7 @@
 # Presets とプリセット画面
 
 - 種類: 一覧 View・ノートのヘッダー
-- 開き方: コマンド「Open Presets」、左サイドバーの Presets、issue 画面の Apply preset のメニューの「Manage presets…」
+- 開き方: コマンド「Open Presets」、[ショートカットノート](shortcuts.md)の Presets、issue 画面の Apply preset のメニューの「Manage presets…」
 - 場面: [作業しながら残す](../jobs/task-work.md)
 
 ## 今の振る舞い

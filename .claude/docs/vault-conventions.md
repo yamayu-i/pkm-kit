@@ -40,6 +40,7 @@ Obsidian 側の設定は `.obsidian/app.json` / `core-plugins.json` にある（
 | `slide/<…>/<デッキ>/` | スライド（[slide](../skills/slide/SKILL.md)、[ADR-0117](../../.kit/src/docs/adr/0117-slides.md)）。`deck.html`（ソース）、`index.html`（ビルドしたもの。ブラウザで開く。手で編集しない）、添付を 1 つのフォルダに置く。整理のためにフォルダを入れ子にしてよい。フォルダ名は英小文字・数字・ハイフン。md を置かない。この規約（frontmatter、添付の置き場所）の対象外 |
 | `tmp/` | 一時ファイル（外部共有用の書き出し、自分が一時的に見るだけのファイル）。git で管理せず、端末間で同期しない。この規約（frontmatter、リンクの書式）の対象外。サブフォルダを作ってよい（[ADR-0038](../../.kit/src/docs/adr/0038-tmp-folder.md)） |
 | `.pkm-git/conflicts/` | PKM Git の衝突の記録（削除と編集が衝突して編集側を残したもの。1 件 1 ファイル）。PKM Git が作り、未解決の一覧で解決すると消える。手で書き換えない（[ADR-0103](../../.kit/src/docs/adr/0103-git-conflict-records.md)） |
+| `shortcuts.md` | ショートカットノート（type `shortcuts`。1 つだけ）。ヘッダーに各 View を開くボタンが出て、本文には自由にリンクを書く。リボンの「Open shortcuts」で開き、なければ作る（[ADR-0260](../../.kit/src/docs/adr/0260-shortcuts-note.md)） |
 | それ以外 | 通常のノート。新規ノートの既定の作成先は Vault ルート |
 
 `sources/` と `wiki/` の書式と、LLM がどのノートを変えてよいか（所有の区分）は [LLM wiki の仕組み](llm-wiki.md) にある。
@@ -78,7 +79,7 @@ Vault ルートの `.mcp.json` の MCP サーバー `pkm`（[ADR-0156](../../.ki
 
 新しいtypeを使う前にテンプレートを作る（上流で全 Vault に足すなら `.kit/templates/file/<type>.md`、その Vault だけなら `template/file/<type>.md`）。テンプレートは初期構造の実例であり、本文の空見出しをすべて埋める義務はない。通常のメモは note とする。追加は独自の項目・構造・処理が必要な場合に限る。
 
-現在のtype: note、daily、source、concept、entity、topic、answer、issue、routine、member、preset、index、log、feedback。
+現在のtype: note、daily、source、concept、entity、topic、answer、issue、routine、member、preset、index、log、feedback、shortcuts。
 
 同じ項目名は同じ型にする。tags、aliases、sources はリスト。任意項目は必要時だけ追加する。通常のメタデータはフラットに保つ（既存のデイリーノートに残る board 等、プラグイン管理の項目は例外）。wikiは冒頭に短い要約を書き、主張ごとに出典を付ける。
 
