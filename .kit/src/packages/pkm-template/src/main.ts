@@ -1,4 +1,5 @@
 import { MarkdownView, Notice, Platform, Plugin, type Editor } from "obsidian";
+import { copyIdentifier, identifierFor } from "../../shared/src/identifier.ts";
 import { openListView } from "../../shared/src/list-pane.ts";
 import { CreateNoteModal } from "./obsidian/CreateNoteModal";
 import { TemplateManager } from "./obsidian/creator";
@@ -66,6 +67,22 @@ export default class PkmTemplatePlugin extends Plugin {
 			icon: "layout-grid",
 			callback: () =>
 				void this.manager.openShortcuts().catch((err: unknown) => this.report("ショートカットのノートを開けませんでした", err)),
+		});
+
+		// 開いているノートの、AI に渡せる識別子をコピーする（ADR-0264）。ヘッダーの有無に関わらず、どの md でも使える
+		this.addCommand({
+			id: "copy-identifier",
+			name: "Copy identifier of current note",
+			icon: "copy",
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				if (!file || file.extension !== "md") return false;
+				if (!checking) {
+					const identifier = identifierFor(file.path, this.app.metadataCache.getFileCache(file)?.frontmatter);
+					void copyIdentifier(identifier, navigator.clipboard, (m) => new Notice(m));
+				}
+				return true;
+			},
 		});
 
 		for (const spec of LIST_VIEWS) {

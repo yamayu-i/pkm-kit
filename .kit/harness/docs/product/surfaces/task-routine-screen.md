@@ -6,7 +6,7 @@
 
 ## 今の振る舞い
 
-1. created と更新日時
+1. created と更新日時。右端に、AI に渡せる識別子（`r-3` の ID）をコピーする小さなボタン
 2. ID と summary（押して編集）、active のスイッチ
 3. くり返し、start、end
 4. category（default / closing。出す場所）、priority、label
@@ -24,7 +24,7 @@ issue 画面と同じく、ページの一番上に出る。編集の画面と�
 
 ## 根拠
 
-[ADR-0010](../../../../src/docs/adr/0010-routine.md)、[ADR-0018](../../../../src/docs/adr/0018-list-edit-routine-screen.md)、[ADR-0021](../../../../src/docs/adr/0021-routine-effort-and-sidebar.md)、[ADR-0077](../../../../src/docs/adr/0077-task-header-dom-mount.md)
+[ADR-0010](../../../../src/docs/adr/0010-routine.md)、[ADR-0018](../../../../src/docs/adr/0018-list-edit-routine-screen.md)、[ADR-0021](../../../../src/docs/adr/0021-routine-effort-and-sidebar.md)、[ADR-0077](../../../../src/docs/adr/0077-task-header-dom-mount.md)、[ADR-0264](../../../../src/docs/adr/0264-copy-identifier.md)
 
 ## 入力と制約
 

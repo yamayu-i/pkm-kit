@@ -14,7 +14,7 @@ import { DateForm } from "../ui/forms";
 import { Icon } from "../ui/Icon";
 import { RepeatFields, readRepeatDraft, repeatDraftOf } from "../ui/RepeatFields";
 import { useStoreVersion } from "../ui/hooks";
-import { LabelsField, SummaryField, Worklog, formatDateTime } from "./IssueHeader";
+import { LabelsField, SummaryField, Worklog, HeaderMeta } from "./IssueHeader";
 
 const RESULT_DAYS = 14;
 const RESULT_MARK: Record<RoutineDayResult["state"], string> = { closed: "✓", canceled: "×", none: "・", off: "" };
@@ -123,10 +123,7 @@ export function RoutineHeader(props: { ctx: TaskContext; path: string }) {
 	const effort = index.routineEffort(routine.id, Date.now());
 	return (
 		<div class="vt-issue">
-			<div class="vt-meta">
-				<span>created {formatDateTime(routine.created)}</span>
-				<span>updated {formatDateTime(ctx.store.mtime(path))}</span>
-			</div>
+			<HeaderMeta created={routine.created} updated={ctx.store.mtime(path)} identifier={routine.id} />
 			<div class="vt-routine-title">
 				<SummaryField badge={<span class="vt-badge vt-id vt-routine-id">{routine.id}</span>} summary={routine.summary} save={save} />
 				<button
