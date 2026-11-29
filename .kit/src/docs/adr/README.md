@@ -129,4 +129,5 @@
 | [0253](0253-html-open-in-browser.md) | 承認 | スライド以外の HTML も OS のブラウザで開けるようにする（pkm-html） |
 | [0255](0255-calendar-lane-and-sub-calendar-or-period.md) | 承認 | 今日の Calendar をボードの最上部の欄に出し、サブの Calendar と期間を両立させない |
 | [0258](0258-asset-picker-with-preview.md) | 承認 | /asset と @asset で、asset/ にあるファイルをプレビューしながら選んで入れる |
+| [0260](0260-shortcuts-note.md) | 承認 | Tasks サイドバーをやめ、View へのボタンと自由なリンクを持つショートカットノートをリボンから開く |
 <!-- adr-index:end -->
