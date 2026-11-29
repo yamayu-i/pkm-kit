@@ -7,7 +7,14 @@ const bundlePath = fileURLToPath(new URL("../../../../../.obsidian/plugins/pkm-t
 const require = createRequire(import.meta.url);
 
 /** main.js の読み込みと onload に必要な分だけの Obsidian API */
-function obsidianMock() {
+/** 端末のレイアウトにあるタブ（iterateAllLeaves が返す） */
+interface LeafLike {
+	view?: { getViewType?(): string };
+	getViewState?(): { type: string };
+	detach(): void;
+}
+
+function obsidianMock(leaves: LeafLike[] = []) {
 	const commands: { id: string; name: string }[] = [];
 	const extensions: unknown[] = [];
 	const postProcessors: unknown[] = [];
@@ -30,7 +37,7 @@ function obsidianMock() {
 			workspace: {
 				onLayoutReady: (fn: () => void) => (layoutReady = fn),
 				on: (name: string) => (events.push(`workspace:${name}`), {}),
-				iterateAllLeaves: () => {},
+				iterateAllLeaves: (fn: (leaf: LeafLike) => void) => leaves.forEach(fn),
 				getActiveViewOfType: () => null,
 			},
 		};
@@ -152,6 +159,24 @@ describe.skipIf(!existsSync(bundlePath))("ビルド済み main.js", () => {
 		expect(mock.events).toEqual(expect.arrayContaining(["workspace:file-open", "workspace:active-leaf-change", "workspace:layout-change"]));
 		// 記録中がなければ、ステータスバーの項目は隠れている（ADR-0075）
 		expect(mock.statusItems).toEqual([{ text: "", shown: false, classes: ["mod-clickable", "pkm-task-running-status"] }]);
+	});
+
+	it("端末のレイアウトに残った Tasks サイドバーのタブを、起動時に閉じる（ADR-0260）", async () => {
+		const detached: string[] = [];
+		const leaf = (name: string, viewType: string, stateType = viewType): LeafLike => ({
+			view: { getViewType: () => viewType },
+			getViewState: () => ({ type: stateType }),
+			detach: () => detached.push(name),
+		});
+		// View の登録がないタブは、空のビューで開き、状態に元の type が残る
+		const mock = obsidianMock([leaf("orphan", "empty", "pkm-task-sidebar"), leaf("registered", "pkm-task-sidebar"), leaf("note", "markdown"), leaf("today", "pkm-task-daily")]);
+		const req = (name: string) => (name === "obsidian" ? mock.obsidian : require(name));
+		const module = { exports: {} as { default: new () => { onload(): Promise<void> } } };
+		new Function("module", "exports", "require", readFileSync(bundlePath, "utf8"))(module, module.exports, req);
+		await new module.exports.default().onload();
+		expect(detached).toEqual([]);
+		mock.ready();
+		expect(detached).toEqual(["orphan", "registered"]);
 	});
 
 	it("登録した View をすべて作れる（親のコンストラクタが getViewType を呼んでも落ちない）", async () => {
