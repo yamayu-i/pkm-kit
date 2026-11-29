@@ -8015,6 +8015,11 @@ var LinkPicker = class extends import_obsidian15.SuggestModal {
   shown = PAGE_SIZE;
   lastQuery = null;
   source;
+  /** 行の要素と、その行のもの（プレビューで選んでいる行を引く） */
+  rowItems = /* @__PURE__ */ new WeakMap();
+  previewEl = null;
+  previewed = null;
+  selectionObserver = null;
   constructor(app, source) {
     super(app);
     this.source = source;
@@ -8041,6 +8046,47 @@ var LinkPicker = class extends import_obsidian15.SuggestModal {
     this.setPlaceholder(source.placeholder);
     this.emptyStateText = source.empty ?? "No matches";
     this.setInstructions(source.hint ? [{ command: "", purpose: source.hint }] : []);
+    this.applyPreview(source);
+  }
+  /** プレビューの区画を足すか外す。選んでいる行の印（is-selected）の変化を見て描き直す */
+  applyPreview(source) {
+    this.previewed = null;
+    if (!source.preview) {
+      this.selectionObserver?.disconnect();
+      this.selectionObserver = null;
+      this.previewEl?.remove();
+      this.previewEl = null;
+      this.modalEl.removeClass("has-preview");
+      return;
+    }
+    this.modalEl.addClass("has-preview");
+    if (!this.previewEl) {
+      this.previewEl = document.createElement("div");
+      this.previewEl.className = "vt-link-preview";
+      this.resultContainerEl.insertAdjacentElement("afterend", this.previewEl);
+    }
+    if (!this.selectionObserver) {
+      this.selectionObserver = new MutationObserver(() => this.refreshPreview());
+      this.selectionObserver.observe(this.resultContainerEl, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+    }
+    this.refreshPreview();
+  }
+  refreshPreview() {
+    const el = this.previewEl;
+    const draw = this.source.preview;
+    if (!el || !draw) return;
+    const selected = this.resultContainerEl.querySelector(".is-selected");
+    if (selected?.classList.contains("vt-link-more")) return;
+    const item = selected ? this.rowItems.get(selected) ?? null : null;
+    if (this.previewed && this.previewed.item === item) return;
+    this.previewed = { item };
+    el.replaceChildren();
+    draw(item, el);
+  }
+  onClose() {
+    this.selectionObserver?.disconnect();
+    this.selectionObserver = null;
+    super.onClose();
   }
   getSuggestions(query) {
     if (query !== this.lastQuery) {
@@ -8059,6 +8105,7 @@ var LinkPicker = class extends import_obsidian15.SuggestModal {
       return;
     }
     el.addClass("vt-link-row");
+    this.rowItems.set(el, row.item);
     this.source.render(row.item, el);
   }
   selectSuggestion(row, _evt) {

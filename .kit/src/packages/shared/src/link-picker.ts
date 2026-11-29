@@ -19,6 +19,11 @@ export interface PickerSource<T> {
 	back?(picker: LinkPicker<T>): boolean;
 	/** 何も出ないときの文言 */
 	empty?: string;
+	/**
+	 * 選んでいる行（キーボードの上下・マウスのホバー）を大きく描く（ADR-0258）。
+	 * あれば、ダイアログに区画を足し、選んでいる行が変わるたびに描き直す。行がなければ null
+	 */
+	preview?(item: T | null, el: HTMLElement): void;
 }
 
 type Row<T> = { item: T } | { more: number };
@@ -28,6 +33,11 @@ export class LinkPicker<T> extends SuggestModal<Row<T>> {
 	private shown = PAGE_SIZE;
 	private lastQuery: string | null = null;
 	private source: PickerSource<T>;
+	/** 行の要素と、その行のもの（プレビューで選んでいる行を引く） */
+	private rowItems = new WeakMap<HTMLElement, T>();
+	private previewEl: HTMLElement | null = null;
+	private previewed: { item: T | null } | null = null;
+	private selectionObserver: MutationObserver | null = null;
 
 	constructor(app: App, source: PickerSource<T>) {
 		super(app);
@@ -59,6 +69,51 @@ export class LinkPicker<T> extends SuggestModal<Row<T>> {
 		this.setPlaceholder(source.placeholder);
 		this.emptyStateText = source.empty ?? "No matches";
 		this.setInstructions(source.hint ? [{ command: "", purpose: source.hint }] : []);
+		this.applyPreview(source);
+	}
+
+	/** プレビューの区画を足すか外す。選んでいる行の印（is-selected）の変化を見て描き直す */
+	private applyPreview(source: PickerSource<T>): void {
+		this.previewed = null;
+		if (!source.preview) {
+			this.selectionObserver?.disconnect();
+			this.selectionObserver = null;
+			this.previewEl?.remove();
+			this.previewEl = null;
+			this.modalEl.removeClass("has-preview");
+			return;
+		}
+		this.modalEl.addClass("has-preview");
+		if (!this.previewEl) {
+			this.previewEl = document.createElement("div");
+			this.previewEl.className = "vt-link-preview";
+			this.resultContainerEl.insertAdjacentElement("afterend", this.previewEl);
+		}
+		if (!this.selectionObserver) {
+			this.selectionObserver = new MutationObserver(() => this.refreshPreview());
+			this.selectionObserver.observe(this.resultContainerEl, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+		}
+		this.refreshPreview();
+	}
+
+	private refreshPreview(): void {
+		const el = this.previewEl;
+		const draw = this.source.preview;
+		if (!el || !draw) return;
+		const selected = this.resultContainerEl.querySelector<HTMLElement>(".is-selected");
+		// 「Load more」の行を選んでいるときは、前のプレビューを残す
+		if (selected?.classList.contains("vt-link-more")) return;
+		const item = selected ? (this.rowItems.get(selected) ?? null) : null;
+		if (this.previewed && this.previewed.item === item) return;
+		this.previewed = { item };
+		el.replaceChildren();
+		draw(item, el);
+	}
+
+	override onClose(): void {
+		this.selectionObserver?.disconnect();
+		this.selectionObserver = null;
+		super.onClose();
 	}
 
 	override getSuggestions(query: string): Row<T>[] {
@@ -79,6 +134,7 @@ export class LinkPicker<T> extends SuggestModal<Row<T>> {
 			return;
 		}
 		el.addClass("vt-link-row");
+		this.rowItems.set(el, row.item);
 		this.source.render(row.item, el);
 	}
 

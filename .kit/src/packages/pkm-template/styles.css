@@ -743,3 +743,76 @@ textarea.vt-tpl-edit-input {
 		padding-left: var(--vt-space-12);
 	}
 }
+
+/* ---------- /asset・@asset（ADR-0258。共通の検索ダイアログ .vt-link-picker の行とプレビューの中身） ---------- */
+
+/* 行の縮小画像。32px 四方に収める */
+.vt-asset-thumb {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	border-radius: var(--vt-radius-xs);
+	background: var(--vt-surface-container);
+	object-fit: contain;
+}
+
+.vt-asset-thumb-icon {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: var(--vt-radius-xs);
+	background: var(--vt-surface-container);
+	color: var(--vt-on-surface-variant);
+}
+
+.vt-link-row-lead .vt-asset-thumb-icon svg {
+	width: 20px;
+	height: 20px;
+}
+
+/* プレビューの区画: 上に中身（残りの高さいっぱい）、下に名前と大きさ・変更日時 */
+.vt-asset-preview-media {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	justify-content: center;
+	min-height: 0;
+	border-radius: var(--vt-radius-s);
+	background: var(--vt-surface-container);
+	color: var(--vt-on-surface-variant);
+	overflow: hidden;
+}
+
+.vt-asset-preview-media img,
+.vt-asset-preview-media video {
+	max-width: 100%;
+	max-height: 100%;
+	object-fit: contain;
+}
+
+.vt-asset-preview-media svg {
+	width: 48px;
+	height: 48px;
+}
+
+.vt-asset-preview-name {
+	overflow: hidden;
+	color: var(--vt-on-surface);
+	font-size: var(--vt-type-body-medium-size);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.vt-asset-preview-meta {
+	color: var(--vt-on-surface-variant);
+	font-size: var(--vt-type-body-small-size);
+}
+
+.vt-asset-preview-empty {
+	margin: auto;
+	color: var(--vt-on-surface-variant);
+	font-size: var(--vt-type-body-small-size);
+}

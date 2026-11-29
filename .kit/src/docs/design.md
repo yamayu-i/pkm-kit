@@ -256,7 +256,7 @@ packages/design/tokens.json（正本）
 | サイドバーの行 | `.vt-sidebar` / `.vt-nav-item` | 左サイドバーの画面移動ボタン（40px、先頭にアイコン、右端に件数） |
 | リンクのチップ | `.vt-link-chip.is-replace`（`.vt-link-chip-title`・`.vt-link-chip-context`・`.vt-link-avatar`） | 本文の issue・サブ・routine・member へのリンクを置き換えて描く（ADR-0194。共有の部品 `packages/shared/src/link-chips.ts`）。文の中に収まるよう、20px の ID のバッジ（status の色。routine は blue、一時停止は gray）か頭文字の丸（secondary-container）と、primary の文字の今の題。済みは弱い文字の打ち消し線。サブは前に弱い文字で親の題 + ›。押すと開き、ホバーで題に下線 |
 | リンクの印 | `.vt-link-chip.is-before` | それ以外の Vault の中のノートへのリンクの前に足す 16px のアイコン（弱い文字の色）。リンクの文字は変えない（ADR-0194） |
-| リンクの検索ダイアログ | `.vt-link-picker`（`.vt-link-row`・`.vt-link-more`） | Obsidian の SuggestModal。行は先頭の印（ID のバッジ・頭文字・アイコン）、題（1 行で省略）、右に弱い文字の補足（status・フォルダ）。50 件ずつ出し、末尾の「Load more (N)」（primary の文字、中央）で足す。絞り込みの書き方は下の説明に出す（ADR-0194） |
+| リンクの検索ダイアログ | `.vt-link-picker`（`.vt-link-row`・`.vt-link-more`） | Obsidian の SuggestModal。行は先頭の印（ID のバッジ・頭文字・アイコン）、題（1 行で省略）、右に弱い文字の補足（status・フォルダ）。50 件ずつ出し、末尾の「Load more (N)」（primary の文字、中央）で足す。絞り込みの書き方は下の説明に出す（ADR-0194）。プレビューを持つ種類（`/asset`・`@asset`）は `.has-preview` で幅を広げ、一覧の右（スマホは下）に `.vt-link-preview` の区画を足して、選んでいる行を大きく描く。行の先頭は 32px の縮小画像（`.vt-asset-thumb`。画像以外は `.vt-asset-thumb-icon` の種類のアイコン）、右に大きさ。区画は上に中身（`.vt-asset-preview-media`。画像は収めて、動画は最初のフレーム、それ以外は 48px のアイコン）、下に名前と、弱い文字の大きさ・変更日時（ADR-0258） |
 
 アイコンは Obsidian の `setIcon`（Lucide）を `Icon` 部品（`src/ui/Icon.tsx`）で使う。文字の記号（✎ ＋ ×）でアイコンを代用しない（priority の記号は例外。意味は文字でも書いている）。status のアイコンは例外で、Lucide にない形なので自作の SVG（`StatusIcon` 部品、`src/ui/StatusIcon.tsx`）を使う（ADR-0031）。
 

@@ -128,3 +128,57 @@
 .vt-link-picker .vt-link-more {
 	min-height: 44px;
 }
+
+/* ---------- 選んでいる行のプレビュー（ADR-0258。PickerSource の preview があるとき） ---------- */
+
+/* 幅のある画面: 一覧の右にプレビュー */
+.vt-link-picker.has-preview {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	width: min(880px, calc(100vw - 32px));
+	max-width: none;
+}
+
+.vt-link-picker.has-preview > .prompt-input-container,
+.vt-link-picker.has-preview > .prompt-instructions {
+	grid-column: 1 / -1;
+}
+
+.vt-link-picker.has-preview > .prompt-results {
+	grid-column: 1;
+	grid-row: 2;
+	min-height: 0;
+}
+
+.vt-link-preview {
+	display: flex;
+	grid-column: 2;
+	grid-row: 2;
+	flex-direction: column;
+	gap: var(--vt-space-8);
+	min-width: 0;
+	min-height: 0;
+	padding: var(--vt-space-12);
+	border-left: 1px solid var(--vt-outline-variant);
+	overflow: hidden;
+}
+
+/* スマホ: 一覧の下にプレビュー。デスクトップで狭くしたときは、右の列が縮む */
+.is-phone .vt-link-picker.has-preview {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr) auto auto;
+	width: auto;
+}
+
+.is-phone .vt-link-picker .vt-link-preview {
+	grid-column: 1;
+	grid-row: 3;
+	height: 200px;
+	border-top: 1px solid var(--vt-outline-variant);
+	border-left: none;
+}
+
+.is-phone .vt-link-picker.has-preview > .prompt-instructions {
+	grid-row: 4;
+}
