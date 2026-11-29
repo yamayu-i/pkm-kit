@@ -27,6 +27,8 @@ var import_obsidian = require("obsidian");
 
 // src/core/buttons.ts
 var BUTTONS = [
+  // View へのボタンと自由なリンクを持つショートカットノート（ADR-0260）
+  { icon: "layout-grid", title: "Open shortcuts", command: "pkm-template:open-shortcuts" },
   { icon: "calendar", title: "Open today's daily note", command: "pkm-template:open-todays-daily" },
   { icon: "sun", title: "Open Today", command: "pkm-task:open-daily" },
   // 今の状態・実行中のタスク群・タスクリストのダイアログ（ADR-0154）

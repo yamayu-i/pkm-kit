@@ -23,7 +23,7 @@ __export(main_exports, {
   default: () => PkmTaskPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian34 = require("obsidian");
+var import_obsidian33 = require("obsidian");
 
 // ../../node_modules/.pnpm/preact@10.29.8/node_modules/preact/dist/preact.module.js
 var n;
@@ -2621,25 +2621,6 @@ var TaskIndex = class {
     return [...this.routines.values()].filter((r3) => routineOccursOn(r3, date));
   }
 };
-function sidebarCounts(index, today) {
-  const issues = [...index.issues.values()];
-  const dead = deadIssues(issues, today);
-  const deadSub = deadSubs(index, today);
-  const missed = missedIssues(issues, today).length + missedSubs(index, today).length;
-  const todayBoard = index.board(today)?.board ?? emptyBoard();
-  const scheduledToday = index.toAutoAdd(today);
-  const todayLeft = unfinished(index, today, todayBoard);
-  return {
-    // 期限切れ（issue とサブ）・過ぎた Calendar の日（ADR-0150, 0152）・今日の Calendar・今日の未完了。前のボードは数えない（締めは記録だけ。ADR-0189）
-    daily: dead.deadline.length + dead.softDeadline.length + deadSub.length + missed + scheduledToday.length + unfinishedCount(todayLeft),
-    inbox: issues.filter((i3) => index.inbox(i3, today)).length,
-    organize: organizeQueue(issues, today, (id) => index.planned(id)).length,
-    scheduled: issues.filter((i3) => isScheduledAhead(i3, today)).length,
-    issues: issues.filter(isActive).length,
-    someday: issues.filter((i3) => i3.status === "someday").length,
-    routines: [...index.routines.values()].filter((r3) => r3.active).length
-  };
-}
 
 // src/core/due.ts
 function dueLevel(issue, due, today) {
@@ -8623,7 +8604,7 @@ function registerRunningStatusBar(host, store, open) {
     el.setText(s3?.text ?? "");
     (0, import_obsidian19.setTooltip)(el, s3?.tooltip ?? "", { placement: "top" });
   };
-  el.addEventListener("click", () => path ? open.path(path) : open.sidebar());
+  el.addEventListener("click", () => path ? open.path(path) : open.now());
   host.register(store.subscribe(render));
   host.registerInterval(window.setInterval(render, REFRESH_MS));
   render();
@@ -11869,72 +11850,6 @@ function ScheduledView(props) {
   ] });
 }
 
-// src/views/SidebarView.tsx
-var import_obsidian33 = require("obsidian");
-function SidebarView(props) {
-  const { ctx } = props;
-  useStoreVersion(ctx.store);
-  const now = useNow(3e4);
-  const today = localToday(new Date(now));
-  const index = ctx.store.index;
-  const counts = sidebarCounts(index, today);
-  const runningByTask = /* @__PURE__ */ new Map();
-  for (const l3 of index.running()) {
-    const elapsed = Math.max(0, now - l3.fromMs);
-    const key = workKey(l3);
-    runningByTask.set(key, Math.max(runningByTask.get(key) ?? 0, elapsed));
-  }
-  const items = [
-    { type: "pkm-task-daily", title: "Today", icon: "sun", count: counts.daily },
-    { type: "pkm-task-inbox", title: "Inbox", icon: "inbox", count: counts.inbox },
-    { type: "pkm-task-organize", title: "Organize", icon: "layers", count: counts.organize },
-    { type: "pkm-task-scheduled", title: "Scheduled", icon: "calendar-range", count: counts.scheduled },
-    { type: "pkm-task-projects", title: "Projects", icon: "chart-gantt" },
-    { type: "pkm-task-issues", title: "Issues", icon: "list-todo", count: counts.issues },
-    { type: "pkm-task-someday", title: "Someday", icon: "cloud", count: counts.someday },
-    { type: "pkm-task-routines", title: "Routines", icon: "repeat", count: counts.routines },
-    { type: "pkm-task-members", title: "Members", icon: "users" },
-    { type: "pkm-task-labels", title: "Labels", icon: "tag" },
-    { type: "pkm-task-presets", title: "Presets", icon: "copy-plus" }
-  ];
-  return /* @__PURE__ */ u3("div", { class: "vt-sidebar", children: [
-    /* @__PURE__ */ u3("button", { class: "vt-button is-primary vt-sidebar-capture", onClick: () => openCaptureModal(ctx), children: [
-      /* @__PURE__ */ u3(Icon, { name: "plus" }),
-      " Capture issues"
-    ] }),
-    runningByTask.size > 0 && /* @__PURE__ */ u3("section", { class: "vt-sidebar-section", children: [
-      /* @__PURE__ */ u3("div", { class: "vt-field-label", children: "Running" }),
-      /* @__PURE__ */ u3("div", { class: "vt-sidebar-running", children: [...runningByTask.entries()].map(([taskId, elapsed]) => {
-        const task = index.sub(taskId) ?? index.issues.get(taskId) ?? index.routines.get(taskId);
-        const summary = task?.summary || taskId;
-        const path = task?.path ?? null;
-        return /* @__PURE__ */ u3("div", { class: "vt-task is-running", children: /* @__PURE__ */ u3("div", { class: "vt-task-top", children: [
-          path ? /* @__PURE__ */ u3("span", { class: "vt-task-summary", title: `${taskId} ${summary}`, ...linkProps((e3) => void ctx.openPath(path, import_obsidian33.Keymap.isModEvent(e3) !== false)), children: summary }) : /* @__PURE__ */ u3("span", { class: "vt-task-summary", children: summary }),
-          /* @__PURE__ */ u3(
-            "button",
-            {
-              class: "vt-play is-running",
-              "aria-label": "Stop timer",
-              title: "Stop timer",
-              onClick: () => void stopTimer(ctx, [taskId]),
-              children: [
-                /* @__PURE__ */ u3(Icon, { name: "square" }),
-                /* @__PURE__ */ u3("span", { class: "vt-num", children: formatMinutes(elapsed / 6e4) })
-              ]
-            }
-          )
-        ] }) }, taskId);
-      }) })
-    ] }),
-    /* @__PURE__ */ u3("nav", { class: "vt-sidebar-nav", "aria-label": "PKM Task Views", children: items.map((item) => /* @__PURE__ */ u3("button", { class: "vt-nav-item", onClick: () => void ctx.openView(item.type), children: [
-      /* @__PURE__ */ u3(Icon, { name: item.icon }),
-      /* @__PURE__ */ u3("span", { class: "vt-nav-label", children: item.title }),
-      /* @__PURE__ */ u3("span", { class: "vt-spacer" }),
-      item.count !== void 0 && item.count > 0 && /* @__PURE__ */ u3("span", { class: "vt-count", children: item.count })
-    ] }, item.type)) })
-  ] });
-}
-
 // src/views/SomedayView.tsx
 var ORDERS = [
   { key: "reviewed", label: "Oldest review first" },
@@ -12237,8 +12152,8 @@ var VIEWS = [
   { type: "pkm-task-labels", title: "Labels", icon: "tag", component: LabelManagerView },
   { type: "pkm-task-presets", title: "Presets", icon: "copy-plus", component: PresetListView }
 ];
-var SIDEBAR_VIEW = { type: "pkm-task-sidebar", title: "Tasks", icon: "check-square", component: SidebarView };
-var PkmTaskPlugin = class extends import_obsidian34.Plugin {
+var REMOVED_SIDEBAR_TYPE = "pkm-task-sidebar";
+var PkmTaskPlugin = class extends import_obsidian33.Plugin {
   store = null;
   undo = null;
   taskSettings = { ...DEFAULT_SETTINGS };
@@ -12249,7 +12164,7 @@ var PkmTaskPlugin = class extends import_obsidian34.Plugin {
     const report = (message, error) => {
       if (error !== void 0) console.error(`pkm-task: ${message}`, error);
       const detail = error instanceof Error ? `: ${error.message}` : "";
-      new import_obsidian34.Notice(`${message}${detail}`);
+      new import_obsidian33.Notice(`${message}${detail}`);
     };
     const writer = new TaskWriter(this.app, store, () => this.taskSettings.deviceName);
     const undo = new StatusUndo(report);
@@ -12267,39 +12182,25 @@ var PkmTaskPlugin = class extends import_obsidian34.Plugin {
       // 一覧の View は左の固定ペインに、そこから開くノートは右のノートペインに出す（ADR-0033）
       openPath: async (path, newTab = false) => {
         const file = this.app.vault.getFileByPath(path);
-        if (file) await openInNotePane(this.app.workspace, file, { newTab, phone: import_obsidian34.Platform.isPhone });
+        if (file) await openInNotePane(this.app.workspace, file, { newTab, phone: import_obsidian33.Platform.isPhone });
       },
-      openView: (type) => openListView(this.app.workspace, type, { phone: import_obsidian34.Platform.isPhone }),
+      openView: (type) => openListView(this.app.workspace, type, { phone: import_obsidian33.Platform.isPhone }),
       report
-    };
-    const openSidebar = async (reveal2 = true) => {
-      const { workspace } = this.app;
-      const existing = workspace.getLeavesOfType?.(SIDEBAR_VIEW.type)[0];
-      const leaf = existing ?? workspace.getLeftLeaf?.(false);
-      if (!leaf) return;
-      if (!existing) await leaf.setViewState({ type: SIDEBAR_VIEW.type, active: reveal2 });
-      if (reveal2) await workspace.revealLeaf(leaf);
     };
     for (const spec of VIEWS) {
       this.registerView(spec.type, preactViewCreator(spec, ctx));
       this.addCommand({ id: `open-${spec.type.replace("pkm-task-", "")}`, name: `Open ${spec.title}`, icon: spec.icon, callback: () => void ctx.openView(spec.type) });
     }
-    this.registerView(SIDEBAR_VIEW.type, preactViewCreator(SIDEBAR_VIEW, ctx));
-    this.addCommand({ id: "open-sidebar", name: "Open Tasks sidebar", icon: SIDEBAR_VIEW.icon, callback: () => void openSidebar(true) });
     installTaskHeaders(ctx, this);
     installSubCards(ctx, this);
     installLinkInsert(ctx, this);
     this.addCommand({ id: "capture-issues", name: "Capture issues", callback: () => openCaptureModal(ctx) });
-    this.addCommand({
-      id: "open-tasks-now",
-      name: "Open Tasks Now",
-      icon: "timer",
-      callback: () => {
-        const modal = new PreactModal(this.app, "Tasks Now", (_close, scope) => k(TasksNowDialog, { ctx, scope }));
-        modal.modalEl.addClass("vt-now-modal");
-        modal.open();
-      }
-    });
+    const openTasksNow = () => {
+      const modal = new PreactModal(this.app, "Tasks Now", (_close, scope) => k(TasksNowDialog, { ctx, scope }));
+      modal.modalEl.addClass("vt-now-modal");
+      modal.open();
+    };
+    this.addCommand({ id: "open-tasks-now", name: "Open Tasks Now", icon: "timer", callback: openTasksNow });
     let lastBadge = null;
     this.register(
       store.subscribe(() => {
@@ -12309,11 +12210,11 @@ var PkmTaskPlugin = class extends import_obsidian34.Plugin {
         this.app.workspace.trigger(BADGE_CHANGED_EVENT, TASKS_NOW_COMMAND);
       })
     );
-    registerRunningStatusBar(this, store, { path: (path) => void ctx.openPath(path), sidebar: () => void openSidebar(true) });
+    registerRunningStatusBar(this, store, { path: (path) => void ctx.openPath(path), now: openTasksNow });
     this.addSettingTab(new TaskSettingTab(this.app, this, this.taskSettings, () => this.saveData(this.taskSettings)));
     this.app.workspace.onLayoutReady(() => {
       void store.load((ref) => this.registerEvent(ref)).catch((e3) => ctx.report("\u30BF\u30B9\u30AF\u306E\u7D22\u5F15\u3092\u4F5C\u308C\u307E\u305B\u3093\u3067\u3057\u305F", e3));
-      void openSidebar(false).catch((e3) => ctx.report("\u30B5\u30A4\u30C9\u30D0\u30FC\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F", e3));
+      closeRemovedSidebar(this.app.workspace);
     });
   }
   /** pkm-ribbon が尋ねるバッジの数（ADR-0070 の 6）。Tasks Now は、記録中のタスクの数（なければ null） */
@@ -12339,3 +12240,10 @@ var PkmTaskPlugin = class extends import_obsidian34.Plugin {
     }
   }
 };
+function closeRemovedSidebar(workspace) {
+  const stale = [];
+  workspace.iterateAllLeaves((leaf) => {
+    if (leaf.view?.getViewType?.() === REMOVED_SIDEBAR_TYPE || leaf.getViewState?.().type === REMOVED_SIDEBAR_TYPE) stale.push(leaf);
+  });
+  for (const leaf of stale) leaf.detach();
+}

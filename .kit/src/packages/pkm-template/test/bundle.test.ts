@@ -229,6 +229,8 @@ describe.skipIf(!existsSync(bundlePath))("ビルド済み main.js", () => {
 		expect(mock.commands.map((c) => c.id)).toEqual([
 			"create-from-template",
 			"open-todays-daily",
+			// ショートカットノート（ADR-0260）
+			"open-shortcuts",
 			"open-daily-list",
 			"open-note-list",
 			"open-source-list",
@@ -302,6 +304,7 @@ type BundlePlugin = {
 			now: Date;
 		}): Promise<{ path: string }>;
 		openTodaysDaily(now: Date): Promise<{ path: string }>;
+		openShortcuts(now: Date): Promise<{ path: string }>;
 		loadConfig(): Promise<{ entries: { file: string; enabled: boolean; folder: string; fileNamePattern: string }[]; problems: string[] }>;
 		loadSnippets(): Promise<{ snippets: { file: string; name: string; alias: string; body: string }[]; problems: string[] }>;
 		loadInlineTemplates(): Promise<{ snippets: { file: string; name: string; alias: string; body: string }[]; problems: string[] }>;
@@ -377,6 +380,28 @@ describe.skipIf(!existsSync(bundlePath))("ビルド済み main.js: ID 採番と�
 		// 日付が変われば別のノートを作る
 		const next = await plugin.manager.openTodaysDaily(new Date(2026, 10, 2, 0, 5, 0));
 		expect(next.path).toBe("daily/2026/11/2026-11-02.md");
+	});
+
+	it("ショートカットノートは Vault ルートの shortcuts.md。なければ上流のテンプレートから作って開き、あれば書き換えずに開く（ADR-0260）", async () => {
+		const mock = createObsidianMock({
+			".kit/templates/file/shortcuts.md": `---\ntitle: Shortcuts\ntype: shortcuts\n${FM_TIME}\n---\n\n本文\n`,
+			".kit/templates/config.json": JSON.stringify({
+				templates: [{ file: "shortcuts.md", enabled: false, folder: "", fileNamePattern: "shortcuts" }],
+			}),
+		});
+		const plugin = await loadBundle(mock);
+
+		const created = await plugin.manager.openShortcuts(new Date(2026, 10, 1, 9, 0, 0));
+		expect(created.path).toBe("shortcuts.md");
+		expect(mock.getOpenedPath()).toBe("shortcuts.md");
+		expect(mock.files.get("shortcuts.md")).toMatch(/type: shortcuts\ncreated: "(.+)"\nupdated: "\1"/);
+		// テンプレートの選択肢には出さない
+		expect(await plugin.manager.loadEnabledTemplates()).toEqual([]);
+
+		mock.files.set("shortcuts.md", "---\ntype: shortcuts\n---\n\n[自分のリンク](note/a.md)\n");
+		const again = await plugin.manager.openShortcuts(new Date(2026, 10, 2, 9, 0, 0));
+		expect(again.path).toBe("shortcuts.md");
+		expect(mock.files.get("shortcuts.md")).toContain("[自分のリンク](note/a.md)");
 	});
 });
 

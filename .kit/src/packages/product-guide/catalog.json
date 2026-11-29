@@ -335,23 +335,6 @@
       ".kit/src/packages/pkm-task/src"
     ]
   },
-  "surfaces/task-sidebar.md": {
-    "kind": "visual",
-    "screens": [
-      {
-        "provider": "task",
-        "screen": "sidebar",
-        "label": "Tasks サイドバー",
-        "detail": "件数と各一覧への入口をまとめます。"
-      }
-    ],
-    "source": [
-      ".kit/src/packages/pkm-task/src"
-    ],
-    "views": [
-      "pkm-task-sidebar"
-    ]
-  },
   "surfaces/task-status-bar.md": {
     "kind": "visual",
     "screens": [
@@ -657,6 +640,21 @@
     ],
     "source": [
       ".kit/src/packages/pkm-view-selector/src"
+    ]
+  },
+  "surfaces/shortcuts.md": {
+    "kind": "visual",
+    "screens": [
+      {
+        "provider": "selector",
+        "screen": "shortcuts",
+        "label": "ショートカットノートのヘッダー",
+        "detail": "各 View を開くボタンを、プラグインごとに並べます。"
+      }
+    ],
+    "source": [
+      ".kit/src/packages/pkm-view-selector/src",
+      ".kit/src/packages/pkm-template/src"
     ]
   },
   "surfaces/git-sync.md": {

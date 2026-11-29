@@ -20,6 +20,7 @@ export function buildOutputs(tokens: readonly Token[]): Record<keyof typeof OUTP
 		updatesPluginCss: css,
 		slidePluginCss: css,
 		markdownPluginCss: css,
+		viewSelectorPluginCss: css,
 		slideCss: slideCss(tokens),
 		obsidianSnippet: obsidianSnippet(tokens),
 		doc: tokensDoc(tokens),

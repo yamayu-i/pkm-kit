@@ -90,6 +90,12 @@ describe("hasNoteHeader", () => {
 		expect(hasNoteHeader("member/m-2.md", undefined)).toBe(false);
 	});
 
+	it("shortcuts には出さない(pkm-view-selector が出す。ADR-0260)", () => {
+		expect(hasNoteHeader("shortcuts.md", { type: "shortcuts" })).toBe(false);
+		// type が違えば、同じパスでも普通のノート
+		expect(hasNoteHeader("shortcuts.md", { type: "note" })).toBe(true);
+	});
+
 	it("それ以外の Markdown には出す(型のないものも)", () => {
 		expect(hasNoteHeader("daily/2026/11/2026-11-01.md", { type: "daily" })).toBe(true);
 		expect(hasNoteHeader("memo.md", undefined)).toBe(true);

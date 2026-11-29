@@ -1,7 +1,7 @@
 # Labels
 
 - 種類: View
-- 開き方: [Tasks サイドバー](task-sidebar.md)、コマンド
+- 開き方: [ショートカットノート](shortcuts.md)、[Find and open a View](view-selector.md)、コマンド
 
 ## 今の振る舞い
 

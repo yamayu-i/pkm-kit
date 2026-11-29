@@ -1,7 +1,7 @@
 # Inbox
 
 - 種類: View
-- 開き方: [Tasks サイドバー](task-sidebar.md)（件数付き）、コマンド
+- 開き方: [ショートカットノート](shortcuts.md)、[Find and open a View](view-selector.md)、コマンド
 - 場面: [思いつきの捕捉](../jobs/task-capture.md)、[スキマ時間の整理](../jobs/task-organize.md)
 
 ## 今の振る舞い

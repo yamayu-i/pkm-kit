@@ -1,7 +1,7 @@
 # Projects
 
 - 種類: View
-- 開き方: [Tasks サイドバー](task-sidebar.md)、コマンド「Open Projects」
+- 開き方: [ショートカットノート](shortcuts.md)、[Find and open a View](view-selector.md)、コマンド「Open Projects」
 - 場面: [週の見直し](../jobs/task-review-week.md)、[朝の計画](../jobs/task-plan-day.md)
 
 ## 今の振る舞い

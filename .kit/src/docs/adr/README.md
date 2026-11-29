@@ -35,7 +35,7 @@
 | [0018](0018-list-edit-routine-screen.md) | 承認（一部置換: 0021, 0032, 0077, 0152, 0183） | リストからの issue 編集、routine 画面、Do Today / Do Tomorrow |
 | [0019](0019-soften-theme.md) | 承認 | 目に優しくするため、ニュートラルな面と文字の色を抑える |
 | [0020](0020-board-oplog.md) | 承認 | ボードの状態を端末別の操作ログに置く |
-| [0021](0021-routine-effort-and-sidebar.md) | 承認（一部置換: 0024, 0033） | routine 画面の total / average と左サイドバーのナビゲーション View |
+| [0021](0021-routine-effort-and-sidebar.md) | 承認（一部置換: 0024, 0033, 0260） | routine 画面の total / average と左サイドバーのナビゲーション View |
 | [0022](0022-template-plugin.md) | 承認（一部補足: 0023、一部置換: 0061） | テンプレートからのノート作成を自作プラグイン vault-template として作る |
 | [0023](0023-template-id-and-daily.md) | 承認 | テンプレートの ID 採番と、今日のデイリーノートを開くコマンド |
 | [0024](0024-label-manager.md) | 承認 | label を編集する画面（Labels） |
@@ -129,4 +129,5 @@
 | [0253](0253-html-open-in-browser.md) | 承認 | スライド以外の HTML も OS のブラウザで開けるようにする（pkm-html） |
 | [0255](0255-calendar-lane-and-sub-calendar-or-period.md) | 承認 | 今日の Calendar をボードの最上部の欄に出し、サブの Calendar と期間を両立させない |
 | [0258](0258-asset-picker-with-preview.md) | 承認 | /asset と @asset で、asset/ にあるファイルをプレビューしながら選んで入れる |
+| [0260](0260-shortcuts-note.md) | 承認 | Tasks サイドバーをやめ、View へのボタンと自由なリンクを持つショートカットノートをリボンから開く |
 <!-- adr-index:end -->

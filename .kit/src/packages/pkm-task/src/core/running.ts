@@ -10,7 +10,7 @@ export interface RunningStatus {
 	text: string;
 	/** ツールチップ（タスクを 1 行ずつ。長い順） */
 	tooltip: string;
-	/** 押したら開くノート。2 つ以上か、索引にないタスクなら null（サイドバーを開く） */
+	/** 押したら開くノート。2 つ以上か、索引にないタスクなら null（Tasks Now を開く） */
 	path: string | null;
 }
 

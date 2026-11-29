@@ -311,34 +311,3 @@ export class TaskIndex {
 		return [...this.routines.values()].filter((r) => routineOccursOn(r, date));
 	}
 }
-
-export interface SidebarCounts {
-	daily: number;
-	inbox: number;
-	organize: number;
-	scheduled: number;
-	issues: number;
-	someday: number;
-	routines: number;
-}
-
-/** 左サイドバーに出す各 View の件数（ADR-0021） */
-export function sidebarCounts(index: TaskIndex, today: LocalDate): SidebarCounts {
-	const issues = [...index.issues.values()];
-	const dead = deadIssues(issues, today);
-	const deadSub = deadSubs(index, today);
-	const missed = missedIssues(issues, today).length + missedSubs(index, today).length;
-	const todayBoard = index.board(today)?.board ?? emptyBoard();
-	const scheduledToday = index.toAutoAdd(today);
-	const todayLeft = unfinished(index, today, todayBoard);
-	return {
-		// 期限切れ（issue とサブ）・過ぎた Calendar の日（ADR-0150, 0152）・今日の Calendar・今日の未完了。前のボードは数えない（締めは記録だけ。ADR-0189）
-		daily: dead.deadline.length + dead.softDeadline.length + deadSub.length + missed + scheduledToday.length + unfinishedCount(todayLeft),
-		inbox: issues.filter((i) => index.inbox(i, today)).length,
-		organize: organizeQueue(issues, today, (id) => index.planned(id)).length,
-		scheduled: issues.filter((i) => isScheduledAhead(i, today)).length,
-		issues: issues.filter(isActive).length,
-		someday: issues.filter((i) => i.status === "someday").length,
-		routines: [...index.routines.values()].filter((r) => r.active).length,
-	};
-}
