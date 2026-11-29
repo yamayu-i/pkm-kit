@@ -35,11 +35,14 @@ class FakeEl {
 	badge(): string | null {
 		return this.querySelector(".vt-ribbon-badge")?.textContent ?? null;
 	}
+	badgeAttr(name: string): string | null {
+		return this.querySelector(".vt-ribbon-badge")?.attrs.get(name) ?? null;
+	}
 }
 
 interface Options {
 	commands?: Set<string>;
-	plugins?: Record<string, { getRibbonBadge?: (command: string) => number | null }>;
+	plugins?: Record<string, { getRibbonBadge?: (command: string) => unknown }>;
 }
 
 function load({ commands = new Set(), plugins = {} }: Options = {}) {
@@ -104,6 +107,8 @@ const ORDER = [
 	["layout-grid", "Open shortcuts", "pkm-template:open-shortcuts"],
 	["calendar", "Open today's daily note", "pkm-template:open-todays-daily"],
 	["sun", "Open Today", "pkm-task:open-daily"],
+	// Organize（ADR-0262）
+	["inbox", "Open Organize", "pkm-task:open-organize"],
 	["timer", "Tasks Now", "pkm-task:open-tasks-now"],
 	["bell", "Open PKM Updates", "pkm-updates:open-view"],
 	["list-plus", "Capture issues", "pkm-task:capture-issues"],
@@ -141,8 +146,9 @@ describe.skipIf(!existsSync(bundlePath))("ビルド済み main.js（ADR-0029、A
 		expect(notices[0]).toContain("pkm-template");
 		expect(notices[1]).toContain("pkm-template");
 		expect(notices[3]).toContain("pkm-task");
-		expect(notices[4]).toContain("pkm-updates");
-		expect(notices[6]).toContain("pkm-git");
+		expect(notices[4]).toContain("pkm-task");
+		expect(notices[5]).toContain("pkm-updates");
+		expect(notices[7]).toContain("pkm-git");
 	});
 
 	describe("バッジ（ADR-0070 の 6）", () => {
@@ -183,6 +189,30 @@ describe.skipIf(!existsSync(bundlePath))("ビルド済み main.js（ADR-0029、A
 			expect(el.badge()).toBeNull();
 			// ほかのボタンには出さない
 			expect(ribbon.filter((r) => r.el.badge() !== null)).toHaveLength(0);
+		});
+
+		it("色付きのバッジ（ADR-0262）: 赤は数、黄の点は数を出さない。色が変わると同じ要素を塗り直す", () => {
+			let value: unknown = { count: 2, tone: "error" };
+			const { ribbon, layoutReady, trigger } = load({ plugins: { "pkm-task": { getRibbonBadge: (command) => (command === "pkm-task:open-organize" ? value : null) } } });
+			const el = ribbon.find((r) => r.title === "Open Organize")!.el;
+			layoutReady();
+			expect(el.badge()).toBe("2");
+			expect(el.badgeAttr("data-tone")).toBe("error");
+			expect(el.badgeAttr("data-dot")).toBe("");
+			expect(el.attrs.get("aria-label")).toBe("Open Organize (2)");
+			value = { count: null, tone: "warning" };
+			trigger("pkm-ribbon:badge-changed", "pkm-task:open-organize");
+			expect(el.badge()).toBe("");
+			expect(el.badgeAttr("data-tone")).toBe("warning");
+			expect(el.badgeAttr("data-dot")).toBe("true");
+			expect(el.attrs.get("aria-label")).toBe("Open Organize (needs attention)");
+			expect(el.children).toHaveLength(1);
+			value = { count: 0, tone: "error" };
+			trigger("pkm-ribbon:badge-changed", "pkm-task:open-organize");
+			expect(el.badge()).toBeNull();
+			value = { count: 3, tone: "purple" };
+			trigger("pkm-ribbon:badge-changed", "pkm-task:open-organize");
+			expect(el.badge()).toBeNull();
 		});
 
 		it("プラグインがない・メソッドがない・例外のときは出さない。表にないコマンドは無視する", () => {

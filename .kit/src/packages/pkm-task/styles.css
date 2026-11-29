@@ -2177,6 +2177,58 @@ body.is-mobile .vt-toast {
 	color: var(--vt-on-green-container);
 }
 
+/* 期限と Calendar の段階の理由の印（ADR-0262）。期限切れは赤、期限が近いは黄、Missed は灰 */
+.vt-chip-mini.vt-mark {
+	height: 20px;
+	padding: 0 8px;
+}
+
+.vt-chip-mini.vt-mark.is-overdue {
+	background: var(--vt-red-container);
+	color: var(--vt-on-red-container);
+}
+
+.vt-chip-mini.vt-mark.is-due-soon {
+	background: var(--vt-amber-container);
+	color: var(--vt-on-amber-container);
+}
+
+.vt-chip-mini.vt-mark.is-missed {
+	background: var(--vt-gray-container);
+	color: var(--vt-on-gray-container);
+}
+
+.vt-col-main .vt-mark {
+	margin-right: 4px;
+}
+
+/* Next の一覧（ADR-0262）。サブの行はチェックボックスで今日のボードに載せ外しする */
+.vt-next-list {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.vt-next-parent {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.vt-next-sub {
+	cursor: pointer;
+}
+
+.vt-next-sub input[type="checkbox"]:disabled {
+	cursor: not-allowed;
+}
+
+/* Board の Plan（ADR-0262）。Calendar に件数があれば右上に赤い点 */
+.vt-plan-button {
+	position: relative;
+}
+
 /* routine の持ち越し（ADR-0234）。注意の色 */
 .vt-chip-mini.is-carried {
 	gap: 4px;

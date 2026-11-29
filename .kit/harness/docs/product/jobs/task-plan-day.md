@@ -10,9 +10,10 @@
 ## 今の流れ
 
 1. リボンの「Open Today」（[リボン](../surfaces/ribbon.md)）か、[ショートカットノート](../surfaces/shortcuts.md)の Today を押す。Today は一覧ペインに開く（[一覧ペインとノートペイン](../surfaces/layout-panes.md)）
-2. [Today](../surfaces/task-today.md) の段階を順に片付ける: Calendar → Pick → Board。今日が Calendar の日の issue と今日の routine は、自動でボードに載っている。Pick で Next から今日やるものを選ぶ
-3. [task board](../surfaces/task-board.md) で、今日の最重要を 4 件まで Top 4 に入れ、Up next を並べる。並びは前の日から引き継ぐ。今日が Calendar の日のサブイシューもカードとして載る
-4. AI と相談するときは、task-coach が MCP で状況を読み、負荷（見積もりの合計と使える時間）を見て、載せすぎを減らす（[MCP と task-coach](../surfaces/task-mcp.md)）
+2. [Today](../surfaces/task-today.md) の段取りを順に片付ける: Calendar（期限切れと Missed を決め直す）→ Pick（Next の一覧のチェックで今日やるものを選ぶ。期限が近いものには印）→ Done で Board に移る。今日が Calendar の日の issue と今日の routine は、自動でボードに載っている。段取りは 1 日 1 回で、その日は Today を開くと Board から始まる
+3. 日中は Board で作業し、手が空いたら [Organize](../surfaces/task-organize.md) で Inbox を片付け、空の画面の Next の一覧から足す。リボンの Open Organize の黄色い点は、Next をしばらく見ていない合図
+4. [task board](../surfaces/task-board.md) で、今日の最重要を 4 件まで Top 4 に入れ、Up next を並べる。並びは前の日から引き継ぐ。今日が Calendar の日のサブイシューもカードとして載る
+5. AI と相談するときは、task-coach が MCP で状況を読み、負荷（見積もりの合計と使える時間）を見て、載せすぎを減らす（[MCP と task-coach](../surfaces/task-mcp.md)）
 
 ## 関わる概念
 

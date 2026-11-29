@@ -5,6 +5,8 @@ import { calendarPatch, cancelPatch, closePatch, keepSomedayPatch, nextPatch, so
 import { addDays, formatShortDate, localToday } from "../core/dates";
 import { formatMinutes } from "../core/format";
 import { organizeQueue } from "../core/index";
+import { emptyBoard } from "../core/board";
+import { nextList } from "../core/daily";
 import { PRIORITIES, type Issue } from "../core/schema";
 import type { TaskContext } from "../obsidian/context";
 import { askDate } from "../obsidian/issue-actions";
@@ -13,6 +15,7 @@ import { IdBadge, LabelBadge, PriorityBadge } from "../ui/badges";
 import { Icon } from "../ui/Icon";
 import { LabelForm } from "../ui/LabelForm";
 import { useStoreVersion } from "../ui/hooks";
+import { NextList } from "./NextList";
 
 const CHUNK = 5;
 const SWIPE = 90;
@@ -70,7 +73,8 @@ export function OrganizeView(props: { ctx: TaskContext }) {
 	const today = localToday();
 	const [handled, setHandled] = useState<Set<string>>(new Set());
 	const [count, setCount] = useState(0);
-	const [undo, setUndo] = useState<{ path: string; id: string; prev: Patch; label: string } | null>(null);
+	// boarded: Next + Today で今日のボードにも載せた（戻すときは外す。ADR-0262）
+	const [undo, setUndo] = useState<{ path: string; id: string; prev: Patch; label: string; boarded?: boolean } | null>(null);
 	const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
 	const start = useRef<{ x: number; y: number } | null>(null);
 	const root = useRef<HTMLDivElement>(null);
@@ -80,15 +84,16 @@ export function OrganizeView(props: { ctx: TaskContext }) {
 	const hasSubs = issue !== undefined && ctx.store.index.subs(issue.id).length > 0;
 	const excerpt = useExcerpt(ctx, issue);
 
-	const apply = async (patch: Patch, label: string) => {
+	const apply = async (patch: Patch, label: string, board = false) => {
 		if (!issue) return;
 		const full = { ...patch, reviewed: today };
 		const prev = snapshot(issue, full);
 		try {
 			await ctx.writer.update(issue.path, full);
+			if (board) await ctx.writer.appendBoardOps(today, ctx.settings.deviceName, [{ op: "add", task: issue.id }]);
 			ctx.settings.lastOrganizedAt = new Date().toISOString();
 			void ctx.saveSettings();
-			setUndo({ path: issue.path, id: issue.id, prev, label });
+			setUndo({ path: issue.path, id: issue.id, prev, label, boarded: board });
 			setHandled(new Set([...handled, issue.id]));
 			setCount(count + 1);
 		} catch (e) {
@@ -99,6 +104,7 @@ export function OrganizeView(props: { ctx: TaskContext }) {
 		if (!undo) return;
 		try {
 			await ctx.writer.update(undo.path, undo.prev);
+			if (undo.boarded) await ctx.writer.appendBoardOps(today, ctx.settings.deviceName, [{ op: "remove", task: undo.id }]);
 			const next = new Set(handled);
 			next.delete(undo.id);
 			setHandled(next);
@@ -134,6 +140,8 @@ export function OrganizeView(props: { ctx: TaskContext }) {
 		});
 	};
 	const next = () => void apply(issue ? nextPatch(issue) : {}, "Next");
+	/** Next + Today（ADR-0262）: Next にして、今日のボードにも載せる。サブを持つ親（Project）は行動ではないので載せない */
+	const nextToday = () => void apply(issue ? nextPatch(issue) : {}, "Next + Today", true);
 	const cancel = () => void apply(cancelPatch(), "Cancel");
 	const close = () => void apply(closePatch(), "Closed");
 
@@ -261,49 +269,67 @@ export function OrganizeView(props: { ctx: TaskContext }) {
 					</article>
 				</div>
 			) : (
-				<div class="vt-empty vt-organize-done">
-					<Icon name="party-popper" />
-					<div>Nothing to organize{count > 0 ? ` (organized ${count})` : ""}</div>
+				<>
+					<div class="vt-empty vt-organize-done">
+						<Icon name="party-popper" />
+						<div>Nothing to organize{count > 0 ? ` (organized ${count})` : ""}</div>
+					</div>
+					{/* 整理を終えたら、Next から今日やるものを選ぶ（ADR-0262）。カードが残っているあいだは出さない */}
+					<NextList ctx={ctx} today={today} board={ctx.store.index.board(today)?.board ?? emptyBoard()} list={nextList(ctx.store.index, today)} />
+				</>
+			)}
+			{/* カードがないときは操作を出さない（空の画面には Next の一覧がある。ADR-0262） */}
+			{issue && (
+				<div class="vt-organize-actions">
+					<button class="vt-round is-someday" disabled={!issue} onClick={someday} title="To Someday (←)">
+						<Icon name="cloud" />
+						<span>Someday</span>
+					</button>
+					<button class="vt-round is-cancel" disabled={!issue} onClick={cancel} title="Cancel（↓）">
+						<Icon name="x" />
+						<span>Cancel</span>
+					</button>
+					<button class="vt-round" disabled={!issue} onClick={close} title="Already done">
+						<Icon name="check" />
+						<span>Closed</span>
+					</button>
+					<button class="vt-round" disabled={!issue} onClick={tickler} title="Tickler: decide later, back to Inbox on a date (↑)">
+						<Icon name="alarm-clock" />
+						<span>Tickler</span>
+					</button>
+					<button
+						class="vt-round"
+						disabled={!issue || hasSubs}
+						onClick={calendar}
+						title={hasSubs ? "Calendar: not for an issue with sub-issues. Plan the sub-issues' periods instead" : "Calendar: must be done on a specific day"}
+					>
+						<Icon name="calendar-plus" />
+						<span>Calendar</span>
+					</button>
+					<button
+						class="vt-round"
+						disabled={!issue || hasSubs}
+						onClick={nextToday}
+						title={hasSubs ? "Next + Today: not for an issue with sub-issues. Pick its sub-issues instead" : "Next action, and put it on today's board"}
+					>
+						<Icon name="calendar-check" />
+						<span>Next + Today</span>
+					</button>
+					<button class="vt-round is-schedule" disabled={!issue} onClick={next} title="Next action, no date (→)">
+						<Icon name="list-todo" />
+						<span>Next</span>
+					</button>
 				</div>
 			)}
-			<div class="vt-organize-actions">
-				<button class="vt-round is-someday" disabled={!issue} onClick={someday} title="To Someday (←)">
-					<Icon name="cloud" />
-					<span>Someday</span>
-				</button>
-				<button class="vt-round is-cancel" disabled={!issue} onClick={cancel} title="Cancel（↓）">
-					<Icon name="x" />
-					<span>Cancel</span>
-				</button>
-				<button class="vt-round" disabled={!issue} onClick={close} title="Already done">
-					<Icon name="check" />
-					<span>Closed</span>
-				</button>
-				<button class="vt-round" disabled={!issue} onClick={tickler} title="Tickler: decide later, back to Inbox on a date (↑)">
-					<Icon name="alarm-clock" />
-					<span>Tickler</span>
-				</button>
-				<button
-					class="vt-round"
-					disabled={!issue || hasSubs}
-					onClick={calendar}
-					title={hasSubs ? "Calendar: not for an issue with sub-issues. Plan the sub-issues' periods instead" : "Calendar: must be done on a specific day"}
-				>
-					<Icon name="calendar-plus" />
-					<span>Calendar</span>
-				</button>
-				<button class="vt-round is-schedule" disabled={!issue} onClick={next} title="Next action, no date (→)">
-					<Icon name="list-todo" />
-					<span>Next</span>
-				</button>
-			</div>
 			<div class="vt-organize-foot">
 				{undo ? (
 					<button class="vt-button is-text" onClick={() => void undoLast()}>
 						<Icon name="undo-2" /> Undo ({undo.id}: {undo.label})
 					</button>
-				) : (
+				) : issue ? (
 					<span class="vt-muted">← Someday / → Next / ↑ Tickler / ↓ Cancel (swipe or arrow keys)</span>
+				) : (
+					<span />
 				)}
 				{issue && (
 					<button class="vt-button is-text" onClick={() => void ctx.openPath(issue.path, true)}>

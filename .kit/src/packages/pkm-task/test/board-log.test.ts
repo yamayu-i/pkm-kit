@@ -5,7 +5,7 @@ import { collectVault, fileKind } from "../src/core/load";
 import { lintVault } from "../src/core/lint";
 
 const date = "2026-11-01";
-const initial = { issues: ["i-6", "i-8", "i-9"], stars: ["i-8"], routines: {}, carried: [], closed: false };
+const initial = { issues: ["i-6", "i-8", "i-9"], stars: ["i-8"], routines: {}, carried: [], closed: false, planned: false };
 
 /** 1 端末分のログを作る。分は at の分（並び順を決める） */
 function log(device: string, ops: [number, BoardOp][]): BoardLogEntry[] {
@@ -87,6 +87,11 @@ describe("操作ログの再生", () => {
 		expect(b.issues).toContain("i-20");
 		expect(b.closed).toBe(false);
 	});
+	it("plan を再生すると段取り済みになる。どの端末の plan でもよく、ほかの操作では消えない（ADR-0262）", () => {
+		expect(replayBoard(initial, []).planned).toBe(false);
+		const b = replayBoard(initial, [...log("phone", [[1, { op: "plan" }]]), ...log("pc", [[2, { op: "close", tasks: initial.issues }], [3, { op: "reopen" }], [4, { op: "remove", task: "i-6" }]])]);
+		expect(b.planned).toBe(true);
+	});
 	it("初期状態を変更しない", () => {
 		const start = structuredClone(initial);
 		replayBoard(start, log("pc", [[1, { op: "remove", task: "i-8" }], [2, { op: "close", tasks: [] }]]));
@@ -114,7 +119,7 @@ describe("ログの読み書き", () => {
 	it("書いた行を読み戻せる", () => {
 		const ops: BoardOp[] = [
 			{ op: "add", task: "i-1" }, { op: "remove", task: "i-1" }, { op: "star", task: "i-1#aaaaaa", on: true }, { op: "star", task: "i-1", on: false }, { op: "order", tasks: ["i-1", "r-1"] },
-			{ op: "routine", task: "r-1", result: "closed" }, { op: "routine", task: "r-1", result: null }, { op: "carry", task: "i-1" }, { op: "close", tasks: ["i-1"] }, { op: "reopen" },
+			{ op: "routine", task: "r-1", result: "closed" }, { op: "routine", task: "r-1", result: null }, { op: "carry", task: "i-1" }, { op: "close", tasks: ["i-1"] }, { op: "reopen" }, { op: "plan" },
 		];
 		const text = ops.map((op, i) => serializeBoardLogEntry({ id: `bo_${i}`, at: "2026-11-01T00:00:00.000Z", date, ...op })).join("\n");
 		const { entries, problems } = parseBoardLog("board/pc/2026-11.jsonl", text);

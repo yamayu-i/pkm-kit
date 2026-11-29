@@ -81,7 +81,7 @@ describe("routine の category と order", () => {
 
 	it("ボードの routine の欄は default だけを並び順で出す。closing は Closing の画面", () => {
 		const index = load([routine("r-1", { order: 2 }), routine("r-2", { order: 1 }), routine("r-3", { category: "closing" })]);
-		const board = index.board(DATE)?.board ?? { issues: [], stars: [], routines: {}, carried: [], closed: false };
+		const board = index.board(DATE)?.board ?? { issues: [], stars: [], routines: {}, carried: [], closed: false, planned: false };
 		expect(boardLanes(index, DATE, board).routine.map((c) => c.key)).toEqual(["r-2", "r-1"]);
 		expect(closingRoutines(index, DATE).map((r) => r.id)).toEqual(["r-3"]);
 	});

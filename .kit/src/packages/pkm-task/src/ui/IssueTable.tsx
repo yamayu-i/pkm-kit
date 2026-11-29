@@ -22,6 +22,10 @@ export function IssueTable(props: {
 	columns?: Column[];
 	/** 行の先頭に足す小さな情報（日付など） */
 	lead?: (issue: Issue) => ComponentChild;
+	/** 見出しの「すべて選ぶ」を出すか（既定は出す）。今日のボードへの載せ外しに使う一覧では出さない（ADR-0262） */
+	selectAll?: boolean;
+	/** その行のチェックボックスを押せなくする理由（null なら押せる。ADR-0262） */
+	locked?: (issue: Issue) => string | null;
 	empty?: string;
 }) {
 	const { ctx, issues, selected, onSelect } = props;
@@ -73,9 +77,12 @@ export function IssueTable(props: {
 	return (
 		<div class="vt-table" role="table" style={{ "--vt-cols": String(columns.length) }}>
 			<div class="vt-tr vt-thead" role="row">
-				{onSelect && (
-					<input type="checkbox" aria-label="Select all" checked={all} onChange={() => onSelect(all ? new Set() : new Set(issues.map((i) => i.id)))} />
-				)}
+				{onSelect &&
+					(props.selectAll === false ? (
+						<span />
+					) : (
+						<input type="checkbox" aria-label="Select all" checked={all} onChange={() => onSelect(all ? new Set() : new Set(issues.map((i) => i.id)))} />
+					))}
 				<span class="vt-th vt-col-main">issue</span>
 				<span class="vt-th vt-col-priority">priority</span>
 				<span class="vt-th vt-col-status">status</span>
@@ -86,7 +93,10 @@ export function IssueTable(props: {
 			</div>
 			{issues.map((issue) => (
 				<div class={`vt-tr${selected?.has(issue.id) ? " is-selected" : ""}`} role="row" key={issue.id}>
-					{onSelect && <input type="checkbox" checked={selected?.has(issue.id) ?? false} onChange={() => toggle(issue.id)} aria-label={`Select ${issue.id}`} />}
+					{onSelect && (() => {
+						const lock = props.locked?.(issue) ?? null;
+						return <input type="checkbox" checked={selected?.has(issue.id) ?? false} disabled={lock !== null} title={lock ?? undefined} onChange={() => toggle(issue.id)} aria-label={`Select ${issue.id}`} />;
+					})()}
 					<span class="vt-col-main" {...linkProps((e) => void ctx.openPath(issue.path, Keymap.isModEvent(e) !== false))}>
 						{props.lead?.(issue)}
 						<IdBadge issue={issue} />

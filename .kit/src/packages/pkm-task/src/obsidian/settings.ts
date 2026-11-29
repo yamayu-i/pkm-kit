@@ -13,6 +13,10 @@ export interface TaskSettings {
 	presets: { name: string; query: IssueQuery }[];
 	/** この端末で最後に Organize した時刻（ISO。Tasks Now の Organized に使う。ADR-0154） */
 	lastOrganizedAt: string | null;
+	/** この端末で最後に Next の一覧（Pick・Organize の空の画面）を見た時刻（ISO。リボンの Open Organize の黄のバッジに使う。ADR-0262） */
+	lastNextViewedAt: string | null;
+	/** Next を見ていないと知らせるまでの時間（時。1〜12。ADR-0262） */
+	nextStaleHours: number;
 	/** Tasks Now で一時停止した記録の群（鍵の一覧。再開で一括して始める。ADR-0154） */
 	pausedTasks: string[];
 	/** 締めの猶予（時。0〜6）。0 時からこの時刻までは、締めていない前日のボードを Close board で締める（ADR-0226） */
@@ -21,11 +25,18 @@ export interface TaskSettings {
 	capacity: Capacity;
 }
 
-export const DEFAULT_SETTINGS: TaskSettings = { deviceName: "", presets: [], lastOrganizedAt: null, pausedTasks: [], closingGraceHour: DEFAULT_CLOSING_GRACE_HOUR, capacity: { ...DEFAULT_CAPACITY } };
+export const DEFAULT_NEXT_STALE_HOURS = 5;
+
+export const DEFAULT_SETTINGS: TaskSettings = { deviceName: "", presets: [], lastOrganizedAt: null, lastNextViewedAt: null, nextStaleHours: DEFAULT_NEXT_STALE_HOURS, pausedTasks: [], closingGraceHour: DEFAULT_CLOSING_GRACE_HOUR, capacity: { ...DEFAULT_CAPACITY } };
 
 /** 締めの猶予として読める値（0〜6 の整数）。ほかは既定 */
 export function sanitizeGraceHour(v: unknown): number {
 	return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 6 ? v : DEFAULT_CLOSING_GRACE_HOUR;
+}
+
+/** Next を見ていないと知らせるまでの時間として読める値（1〜12 の整数）。ほかは既定 */
+export function sanitizeStaleHours(v: unknown): number {
+	return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 12 ? v : DEFAULT_NEXT_STALE_HOURS;
 }
 
 /** 使える時間として読める値（0〜24 時間の分）。ほかは既定 */
@@ -68,6 +79,16 @@ export class TaskSettingTab extends PluginSettingTab {
 				for (let h = 0; h <= 6; h++) d.addOption(String(h), h === 0 ? "なし" : `${h}:00 まで`);
 				d.setValue(String(this.settings.closingGraceHour)).onChange(async (v) => {
 					this.settings.closingGraceHour = sanitizeGraceHour(Number(v));
+					await this.save();
+				});
+			});
+		new Setting(this.containerEl)
+			.setName("Next を見ていないと知らせるまで（時）")
+			.setDesc("Next の一覧（Today の Pick か Organize の空の画面）をこの時間見ていないと、リボンの Open Organize に黄色い点を出します")
+			.addDropdown((d) => {
+				for (let h = 1; h <= 12; h++) d.addOption(String(h), `${h} 時間`);
+				d.setValue(String(this.settings.nextStaleHours)).onChange(async (v) => {
+					this.settings.nextStaleHours = sanitizeStaleHours(Number(v));
 					await this.save();
 				});
 			});

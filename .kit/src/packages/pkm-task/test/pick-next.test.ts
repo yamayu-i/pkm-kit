@@ -6,7 +6,7 @@ import { pickCandidates } from "../src/core/daily";
 import { inPeriod, isNextSub, needsPeriod, TaskIndex } from "../src/core/index";
 import { lintVault } from "../src/core/lint";
 import { collectVault } from "../src/core/load";
-import { pickTimerControl, showsPrimaryStep } from "../src/core/pick";
+import { pickLock, pickTimerControl, showsPrimaryStep } from "../src/core/pick";
 import { STATUSES } from "../src/core/schema";
 
 /** ADR-0203: issue 画面の Pick と Start を Next に沿わせ、Calendar とサブを同時に持たせない */
@@ -142,5 +142,18 @@ describe("Calendar とサブを同時に持たせない", () => {
 		const found = lintVault(idx.data).filter((f) => f.code === "calendar-with-subs");
 		expect(found.map((f) => f.path)).toEqual(["issue/i-1.md"]);
 		expect(found[0]!.severity).toBe("warning");
+	});
+});
+
+describe("Next の一覧のチェックボックス（ADR-0262）", () => {
+	const base = { onBoard: true, status: "open" as const, worked: false, running: false };
+	it("載っていないものはいつでも載せられ、載っていて着手前のものは外せる", () => {
+		expect(pickLock({ ...base, onBoard: false, status: "in-progress", worked: true, running: true })).toBeNull();
+		expect(pickLock(base)).toBeNull();
+	});
+	it("記録中・in-progress・今日 worklog があるものは外せない", () => {
+		expect(pickLock({ ...base, running: true })).toMatch(/Recording/);
+		expect(pickLock({ ...base, status: "in-progress" })).toMatch(/In progress/);
+		expect(pickLock({ ...base, worked: true })).toMatch(/Worked on today/);
 	});
 });

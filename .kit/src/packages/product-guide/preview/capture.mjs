@@ -59,11 +59,12 @@ try{
    if(screen.provider==="template"&&screen.screen.startsWith("create")){const input=page.locator('input[type="text"]');if(await input.count())await input.first().fill("次の一歩");}
    await page.waitForTimeout(120);
    if(errors.length)throw Error(key+": "+errors.join("; "));
-   if(screen.provider==="task"&&["pick","board"].includes(screen.screen)){
+   if(screen.provider==="task"&&screen.screen==="pick"){
     const current=await page.locator('[aria-current="step"]').innerText();
-    const expected={pick:"Pick",board:"Board"}[screen.screen];
-    if(!current.includes(expected))throw Error(key+": 違う段階が表示されている: "+current);
+    if(!current.includes("Pick"))throw Error(key+": 違う段階が表示されている: "+current);
    }
+   // Board は段階表示の外の画面（ADR-0262）。段取りの段階が残っていないことを確かめる
+   if(screen.provider==="task"&&screen.screen==="board"&&(await page.locator("#wide .vt-board").count()===0||await page.locator("#wide .vt-stepper").count()>0))throw Error(key+": Board に移っていない");
    const el=screen.provider==="browser"?page.locator("body"):page.locator("#wide");
    const text=await el.innerText();
    if(!text.trim()&&screen.provider!=="html"&&screen.provider!=="diagram")throw Error("画面が空: "+key);

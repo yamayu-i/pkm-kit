@@ -50,3 +50,22 @@ export function primaryStepFor(status: Status, onBoard: boolean, project: Projec
 	if (project !== "none" && status === "open") return null;
 	return showsPrimaryStep(status, onBoard) ? primaryStep(status) : null;
 }
+
+/** Next の一覧のチェックボックス（今日のボードに載っているか）を押せなくする理由（ADR-0262）。載っていないものはいつでも載せられる */
+export interface PickLockState {
+	onBoard: boolean;
+	status: Status;
+	/** 今日 worklog がある */
+	worked: boolean;
+	/** 記録中 */
+	running: boolean;
+}
+
+/** 着手したもの（記録中・in-progress・今日 worklog がある）はボードから外せない。worklog とボードを食い違わせない。null なら押せる */
+export function pickLock(s: PickLockState): string | null {
+	if (!s.onBoard) return null;
+	if (s.running) return "Recording now. Stop the timer to take it off today's board";
+	if (s.status === "in-progress") return "In progress. It stays on today's board";
+	if (s.worked) return "Worked on today. It stays on today's board";
+	return null;
+}

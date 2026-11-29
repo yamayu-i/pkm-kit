@@ -196,7 +196,7 @@ packages/design/tokens.json（正本）
 | status のアイコン | `.vt-status-icon` | ○ を土台にした自作の SVG（ADR-0031）。色は status の印の色（`--vt-dot`）、白抜きは下の面（`--vt-knock`）。in-progress は `--vt-duration-spin` でゆっくり回り、closed は閉じた直後（`.is-enter`）だけチェックを描く |
 | 取り消しのトースト | `.vt-toast` | 画面の右下に固定（モバイルは下のツールバーの上に左右いっぱい）。`--vt-surface-container-high` の面 + `--vt-elevation-4`、右に primary の文字のボタン（`.vt-toast-action`）。Obsidian の Notice は使わない |
 | バッジ | `.vt-badge` | 高さ 28px、角丸 s、label-medium |
-| リボンのバッジ | `.vt-ribbon-badge` | リボンのボタンの右上に重ねる 16px の丸（数が多ければ横に伸びる）。primary の面 + on-primary の文字、label-small。押せない（ボタンを押す）。読み上げはボタンの名前に件数を足す（ADR-0070） |
+| リボンのバッジ | `.vt-ribbon-badge` | リボンのボタンの右上に重ねる 16px の丸（数が多ければ横に伸びる）。primary の面 + on-primary の文字、label-small。押せない（ボタンを押す）。読み上げはボタンの名前に件数を足す（ADR-0070）。色付き（`data-tone`）は error = red-container、warning = amber-container の tonal。数のない点（`data-dot`）は 8px の red / amber の丸で、読み上げは状態の言葉を足す（ADR-0262） |
 | ID | `.vt-id` | 丸いバッジ、等幅フォント、status の色 |
 | priority | `.vt-priority` | 記号（▲ ■ ▼ ·）付きのチップ + ▾。記号は飾りなので `aria-hidden` |
 | 入力チップ | `.vt-field-chip` | 枠線 + 先頭のアイコン。未入力は点線で「〜を追加」 |
@@ -213,6 +213,7 @@ packages/design/tokens.json（正本）
 | アイコンボタン | `.vt-icon-button` | 24px の丸、ホバーで面が付く |
 | 空の状態 | `.vt-empty` | 点線の枠 + 弱い文字 |
 | ボタン | `.vt-button`（`.is-primary` / `.is-text`） | 丸い 36px。outlined が既定、主な操作は filled（primary）、補助は text |
+| Plan のボタン | `.vt-plan-button`（`.is-alert`） | Board の見出しの text ボタン。Calendar に件数があれば段階表示と同じ赤い点（`.vt-step-dot`）を右上に（ADR-0262） |
 | 段階表示 | `.vt-stepper` / `.vt-step` | 今の段階だけ丸い番号 + ラベル + 件数（赤い tonal）を secondary-container の面で出す。ほかは 40px の番号の丸に縮め、細い線でつなぐ。済みは緑のチェック、残りがあれば右上に赤い点。名前と件数はツールチップ（`title` / `aria-label`）。狭いペインでも横スクロールにしない |
 | 一覧の行 | `.vt-table` / `.vt-tr` | 押せるカードの行（48px 以上）。選んだ行は primary の枠 + secondary-container の面。狭いペインでは補助の列を隠す |
 | 操作バー | `.vt-actionbar` | 選んだ行への操作。下に貼り付き、選ぶと浮き上がる（`--vt-elevation-4`） |
@@ -241,6 +242,8 @@ packages/design/tokens.json（正本）
 | 追加ボタン（大） | `.vt-add-group` | 点線の枠の大きいボタン。一覧の最後に「〜を追加」 |
 | 色の見本 | `.vt-color-swatch` | 44px の角丸の四角のカラーピッカー（`input[type=color]`）。`--vt-outline` の枠。隣に `#rrggbb` の `.vt-name-field` を置く |
 | 小さいチップ | `.vt-chip-mini` / `.vt-date-chip` | 補足（Inbox / 今日 / 日付）。routine の持ち越し（`.is-carried`）は amber-container の面に `rotate-cw` と起点の日（ADR-0234） |
+| 期限・理由の印 | `.vt-chip-mini.vt-mark`（`.is-overdue` / `.is-due-soon` / `.is-missed`） | 20px の小さいチップ。期限切れ = red-container、期限が近い = amber-container、Missed = gray-container。一覧の行の題の前（Next の一覧、Today の Calendar の行）に置く（ADR-0262） |
+| Next の一覧 | `NextList`（`.vt-next-list`・`.vt-next-parent`・`.vt-next-sub`） | Today の Pick と Organize の空の画面で共有。issue は `IssueTable` の選ぶチェックボックスを「今日のボードに載っているか」に使い、「すべて選ぶ」は出さない（`selectAll={false}`）。外せない行はチェックボックスを押せなくし、理由をツールチップに。サブは親の見出しの下に、チェックボックス付きの行（ADR-0262） |
 | サブイシューの行 | `.vt-subissue`（`.vt-subissue-row`） | issue 画面のカード「Sub-issues」（`.vt-subissues`）の 1 行（44px 以上）。左に status のアイコンのボタン（36px の丸。アイコンは status の印の色）と status のボタン（モノクロ。ADR-0183）、題と弱い文字の補足（期間 / 次の予定日 / 期限。狭いときは補足から縮む）、実績、Pick（選んだ後は再生 / 停止）、`⋯` のメニュー。ドラッグで並べ、落とす位置は primary の線（`.is-drop-before`）。済みは打ち消し線。記録中は緑の枠（ADR-0142） |
 | 上部のサブ一覧 | `.vt-subissues` | 題はラベルで、本文は展開しない。本文の表示は下部のサブのカードが担う。行の題（Timeline の左の列の題も）と Edit ダイアログの「Open note」は、そのサブを開いて下部のカードの題を上端に出す。Edit ダイアログは行の `⋯` の「Edit」から開き、項目だけを直し、本文の欄を持たない（ADR-0179 とその追記） |
 | サブの一括の操作 | `.vt-sub-bulk`（`.vt-sub-bulk-head`・`.vt-sub-bulk-title`） | 「Sub-issues」の数の右の `list-checks` のアイコンボタンから開くダイアログ。上に「Select all but closed」（`.vt-text-button`。closed・canceled 以外を選ぶ）と選んだ数、下にチェックボックス・status のアイコン（一覧と同じ印の色）・題の行（`.vt-check`。md の順にすべて、すべて選べる）。closed を canceled にするときは弱い文字で完了の記録が変わることを出す。右下に「Clear dates N」と `mod-warning` の「Cancel N」。N は選んだ中で当てはまる数で、0 なら押せない（ADR-0244） |

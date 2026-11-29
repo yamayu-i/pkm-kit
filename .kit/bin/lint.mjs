@@ -7912,7 +7912,7 @@ var CATEGORY_GROUPS = [null, ...ROUTINE_CATEGORIES];
 // src/core/board.ts
 var BOARD_KEY = "board";
 function emptyBoard() {
-  return { issues: [], stars: [], routines: {}, carried: [], closed: false };
+  return { issues: [], stars: [], routines: {}, carried: [], closed: false, planned: false };
 }
 function record(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
@@ -8123,6 +8123,8 @@ function parseOp(o) {
       return Array.isArray(o.tasks) && o.tasks.every((id) => typeof id === "string" && id) ? { op: "close", tasks: o.tasks } : null;
     case "reopen":
       return { op: "reopen" };
+    case "plan":
+      return { op: "plan" };
     case "order":
       if ("group" in o) return IGNORED;
       return Array.isArray(o.tasks) && o.tasks.every((id) => typeof id === "string" && id) ? { op: "order", tasks: o.tasks } : null;
@@ -8192,6 +8194,9 @@ function apply(board, op) {
     case "reopen":
       board.closed = op.op === "close";
       break;
+    case "plan":
+      board.planned = true;
+      break;
     case "order":
       break;
   }
@@ -8203,6 +8208,7 @@ function renameBoardOp(op, rename) {
     case "order":
       return { op: "order", tasks: op.tasks.map(rename) };
     case "reopen":
+    case "plan":
       return op;
     default:
       return { ...op, task: rename(op.task) };

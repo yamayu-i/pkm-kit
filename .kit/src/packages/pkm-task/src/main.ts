@@ -8,9 +8,14 @@ import { installLinkInsert } from "./obsidian/link-insert";
 import { PreactModal } from "./obsidian/modals";
 import { openCaptureModal } from "./obsidian/capture";
 import type { TaskContext } from "./obsidian/context";
-import { DEFAULT_SETTINGS, TaskSettingTab, sanitizeCapacity, sanitizeDeviceName, sanitizeGraceHour, type TaskSettings } from "./obsidian/settings";
+import { DEFAULT_SETTINGS, TaskSettingTab, sanitizeCapacity, sanitizeDeviceName, sanitizeGraceHour, sanitizeStaleHours, type TaskSettings } from "./obsidian/settings";
 import { registerRunningStatusBar } from "./obsidian/status-bar";
 import { workKey } from "./core/worklog";
+import { emptyBoard } from "./core/board";
+import { calendarRows, nextCount, nextList } from "./core/daily";
+import { localToday } from "./core/dates";
+import { organizeQueue } from "./core/index";
+import { organizeBadge, sameBadge, todayBadge, type RibbonBadge } from "./core/ribbon-badges";
 import { StatusUndo } from "./obsidian/status-undo";
 import { TaskStore } from "./obsidian/store";
 import { preactViewCreator, type ViewSpec } from "./obsidian/view";
@@ -30,6 +35,10 @@ import { TasksNowDialog } from "./views/TasksNowDialog";
 
 /** リボンのボタン（pkm-ribbon）が呼ぶコマンドの ID と、バッジの数が変わったことを知らせるイベント（ADR-0070 の 6） */
 const TASKS_NOW_COMMAND = "pkm-task:open-tasks-now";
+/** 色付きのバッジを出すボタン（ADR-0262） */
+const ORGANIZE_COMMAND = "pkm-task:open-organize";
+const TODAY_COMMAND = "pkm-task:open-daily";
+const BADGE_COMMANDS = [TASKS_NOW_COMMAND, ORGANIZE_COMMAND, TODAY_COMMAND] as const;
 const BADGE_CHANGED_EVENT = "pkm-ribbon:badge-changed";
 
 /** View の一覧（ADR-0009, 0010, 0021, 0035, 0186, 0231） */
@@ -77,7 +86,11 @@ export default class PkmTaskPlugin extends Plugin {
 			writer,
 			undo,
 			settings: this.taskSettings,
-			saveSettings: () => this.saveData(this.taskSettings),
+			// Next を見た時刻が変わると Open Organize のバッジが変わるので、保存のたびに確かめる（ADR-0262）
+			saveSettings: async () => {
+				await this.saveData(this.taskSettings);
+				refreshBadges();
+			},
 			// 一覧の View は左の固定ペインに、そこから開くノートは右のノートペインに出す（ADR-0033）
 			openPath: async (path, newTab = false) => {
 				const file = this.app.vault.getFileByPath(path);
@@ -104,16 +117,19 @@ export default class PkmTaskPlugin extends Plugin {
 		};
 		this.addCommand({ id: "open-tasks-now", name: "Open Tasks Now", icon: "timer", callback: openTasksNow });
 		// リボンのボタン（Open Today、Capture issues）は pkm-ribbon が並びの表で出し、コマンドを呼ぶ（ADR-0029、ADR-0070）
-		// 記録中のタスクの数を、リボンの Tasks Now のバッジに出す（ADR-0154）。数が変わったときだけ pkm-ribbon に知らせる
-		let lastBadge: number | null = null;
-		this.register(
-			store.subscribe(() => {
-				const count = this.getRibbonBadge(TASKS_NOW_COMMAND);
-				if (count === lastBadge) return;
-				lastBadge = count;
-				this.app.workspace.trigger(BADGE_CHANGED_EVENT, TASKS_NOW_COMMAND);
-			}),
-		);
+		// 記録中のタスクの数（Tasks Now。ADR-0154）、整理するもの・Next を見ていないこと（Open Organize）、期限切れと Missed（Open Today。ADR-0262）を
+		// リボンのバッジに出す。変わったときだけ pkm-ribbon に知らせる。黄は時間で変わるので 1 分ごとにも確かめる
+		const lastBadges = new Map<string, RibbonBadge | number | null>();
+		const refreshBadges = () => {
+			for (const command of BADGE_COMMANDS) {
+				const badge = this.getRibbonBadge(command);
+				if (lastBadges.has(command) && sameBadge(lastBadges.get(command)!, badge)) continue;
+				lastBadges.set(command, badge);
+				this.app.workspace.trigger(BADGE_CHANGED_EVENT, command);
+			}
+		};
+		this.register(store.subscribe(refreshBadges));
+		this.registerInterval(window.setInterval(refreshBadges, 60_000));
 		// 記録中のタイマーを PC のステータスバーに出す（ADR-0075）
 		// 2 つ以上なら Tasks Now を開く（Tasks サイドバーは ADR-0260 で削除した）
 		registerRunningStatusBar(this, store, { path: (path) => void ctx.openPath(path), now: openTasksNow });
@@ -124,11 +140,28 @@ export default class PkmTaskPlugin extends Plugin {
 		});
 	}
 
-	/** pkm-ribbon が尋ねるバッジの数（ADR-0070 の 6）。Tasks Now は、記録中のタスクの数（なければ null） */
-	getRibbonBadge(command: string): number | null {
-		if (command !== TASKS_NOW_COMMAND || !this.store) return null;
-		const n = new Set(this.store.index.running().map(workKey)).size;
-		return n > 0 ? n : null;
+	/**
+	 * pkm-ribbon が尋ねるバッジ（ADR-0070 の 6、ADR-0262）。Tasks Now は記録中のタスクの数、
+	 * Open Organize は整理するカードの数（赤）か Next を見ていない印（黄の点）、Open Today は期限切れと Missed の行の数（赤）。なければ null
+	 */
+	getRibbonBadge(command: string): RibbonBadge | number | null {
+		const store = this.store;
+		if (!store) return null;
+		const index = store.index;
+		if (command === TASKS_NOW_COMMAND) {
+			const n = new Set(index.running().map(workKey)).size;
+			return n > 0 ? n : null;
+		}
+		const now = new Date();
+		const today = localToday(now);
+		if (command === TODAY_COMMAND) return todayBadge(calendarRows(index, today).length);
+		if (command === ORGANIZE_COMMAND) {
+			const queue = organizeQueue(index.issues.values(), today, (id) => index.planned(id)).length;
+			const next = nextCount(nextList(index, today), index.board(today)?.board ?? emptyBoard());
+			const viewed = this.taskSettings.lastNextViewedAt ? Date.parse(this.taskSettings.lastNextViewedAt) : Number.NaN;
+			return organizeBadge(queue, next, Number.isNaN(viewed) ? null : viewed, now.getTime(), this.taskSettings.nextStaleHours);
+		}
+		return null;
 	}
 
 	override onunload(): void {
@@ -143,6 +176,7 @@ export default class PkmTaskPlugin extends Plugin {
 		delete (this.taskSettings as Partial<TaskSettings> & { subOpen?: unknown }).subOpen;
 		this.taskSettings.closingGraceHour = sanitizeGraceHour(saved.closingGraceHour);
 		this.taskSettings.capacity = sanitizeCapacity(saved.capacity);
+		this.taskSettings.nextStaleHours = sanitizeStaleHours(saved.nextStaleHours);
 		if (!this.taskSettings.deviceName) {
 			// 端末名の初期値は pkm-git の端末名にする（同じ端末なら同じ名前がよい）
 			const git = (this.app as unknown as { plugins?: { plugins?: Record<string, { data?: { deviceName?: unknown } }> } }).plugins?.plugins?.["pkm-git"];

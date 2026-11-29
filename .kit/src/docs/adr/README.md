@@ -43,7 +43,7 @@
 | [0026](0026-note-views.md) | 承認（一部置換: 0027, 0033, 0035, 0077, 0238。一部補足: 0213） | 主要なノートの一覧 View とノートの View(ヘッダー)を vault-template に足す |
 | [0027](0027-hide-properties-english-labels.md) | 承認（一部置換: 0238） | 専用ヘッダーのある type は Properties 欄を隠し、ラベルを英語にする |
 | [0028](0028-auto-updated.md) | 承認（一部置換: ハーネスの ADR-0009。規則を 2 か所に持つ部分。[ADR-0038](0038-tmp-folder.md)。対象から除くフォルダ） | コミット時に変更ノートの updated を自動付与する |
-| [0029](0029-ribbon-plugin.md) | 承認 | デイリーノートと Daily のリボンを、軽量なプラグイン vault-ribbon にまとめる |
+| [0029](0029-ribbon-plugin.md) | 承認（一部置換: 0262） | デイリーノートと Daily のリボンを、軽量なプラグイン vault-ribbon にまとめる |
 | [0030](0030-organize-schedule-calendar.md) | 承認（ADR-0009 の Organize の「右: 予定を入れる」を一部置換。一部置換: 0078, 0148, 0152） | Organize の予定入れを、複数日を選べるカレンダーにする |
 | [0031](0031-status-quick-change.md) | 承認（一部置換: 0032, 0137, 0183。ADR-0009 のカードの status の変え方と、ADR-0014 の task board のカードの並べ方を一部置換） | ボードからの status の 1 クリック変更、status のアイコン、取り消し、status の記録 |
 | [0032](0032-action-names-soft-deadline-board-delegate.md) | 承認（ADR-0002 と ADR-0006 の `mid_due` の名前、ADR-0009 / ADR-0014 / ADR-0018 のアクション名、ADR-0031 のカードの status メニューを一部置換。一部置換: 0152, 0183） | 日付のアクション名の整理、mid_due の改名（soft_deadline）、ボードからの delegated |
@@ -89,7 +89,7 @@
 | [0142](0142-sub-issues-in-issue-screen.md) | 一部置換（ADR-0165, ADR-0179, ADR-0181, ADR-0190） | 親の issue 画面でサブイシューを見る・作る・並べる |
 | [0143](0143-sub-issue-timeline.md) | 承認（一部置換: 0190, 0231, 0255） | サブイシューのガントチャート（Timeline） |
 | [0148](0148-inbox-clarified.md) | 承認（一部置換: 0189, 0210） | Inbox は日付ではなく clarified（整理済み）で決める |
-| [0150](0150-daily-engage-steps.md) | 承認（一部置換: 0184, 0189, 0190, 0203） | DailyTaskView を GTD の Engage に合わせ、段階を整理して Next から選べるようにする |
+| [0150](0150-daily-engage-steps.md) | 承認（一部置換: 0184, 0189, 0190, 0203, 0262） | DailyTaskView を GTD の Engage に合わせ、段階を整理して Next から選べるようにする |
 | [0152](0152-calendar-and-tickler.md) | 承認（一部置換: 0189, 0203, 0210） | scheduled を Calendar（その日にやる）に絞り、Tickler を別の項目にする |
 | [0154](0154-tasks-now-dialog.md) | 承認（一部置換: 0184） | リボンの「Tasks Now」ダイアログ |
 | [0156](0156-pkm-mcp.md) | 承認 | MCP を PKM 全体に広げ、子での利用ログを貯める |
@@ -111,7 +111,7 @@
 | [0203](0203-pick-and-start-follow-next.md) | 承認（一部置換: 0210） | issue 画面の Pick と Start を Next に沿わせ、Calendar とサブを同時に持たせない |
 | [0206](0206-closing-view-and-routine-category.md) | 承認（一部置換: 0234, 0240） | ボードの締めを Closing の画面にし、routine に category・並び・積み残しを足す |
 | [0210](0210-gtd-list-badge-and-project-rules.md) | 承認 | issue 画面に GTD の分類を読み取り専用で出し、Project のサブの期間と Tickler の規則を決める |
-| [0212](0212-organize-inbox-and-revisit-only.md) | 承認 | Organize に出す Someday を revisit を迎えたものに絞り、Someday の見直しを週次レビューに移す |
+| [0212](0212-organize-inbox-and-revisit-only.md) | 承認（一部置換: 0262） | Organize に出す Someday を revisit を迎えたものに絞り、Someday の見直しを週次レビューに移す |
 | [0213](0213-note-list-folders.md) | 承認 | Notes の一覧に、note/ のフォルダの木の表示を足す |
 | [0226](0226-closing-date-across-midnight.md) | 承認 | 締めの日付を Close board で決め、夜中の 0 時から決めた時刻までは前日を締める |
 | [0228](0228-date-time-input-language.md) | 承認 | 日付・時刻・期間の入力を 1 つの書き方（入力言語）にまとめる |
@@ -130,4 +130,5 @@
 | [0255](0255-calendar-lane-and-sub-calendar-or-period.md) | 承認 | 今日の Calendar をボードの最上部の欄に出し、サブの Calendar と期間を両立させない |
 | [0258](0258-asset-picker-with-preview.md) | 承認 | /asset と @asset で、asset/ にあるファイルをプレビューしながら選んで入れる |
 | [0260](0260-shortcuts-note.md) | 承認 | Tasks サイドバーをやめ、View へのボタンと自由なリンクを持つショートカットノートをリボンから開く |
+| [0262](0262-daily-plan-once-and-next-in-organize.md) | 承認 | Today の段取りを朝 1 回にし、日中は Organize から Next を選べるようにする |
 <!-- adr-index:end -->

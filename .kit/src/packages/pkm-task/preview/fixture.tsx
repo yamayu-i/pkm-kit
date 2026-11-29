@@ -256,15 +256,19 @@ if (name in headerPaths || name === "routine" || name === "member" || name === "
 		el.style.margin = "8px";
 		document.body.append(el);
 		render(h(VIEWS[name]!, { ctx: ctx as never }), el);
-		// board は DailyView の最後の段階、pick は Pick の段階（ADR-0150）を開いた状態
-		if (name === "board") setTimeout(() => el.querySelector<HTMLButtonElement>(".vt-step:last-child")?.click(), 0);
-		// closing はボードの Close board を押した状態（ADR-0206）
-		if (name === "closing")
+		// board は段取り（Calendar → Pick）を Next・Done で終えた状態、pick は Pick の段階を開いた状態（ADR-0150, 0262）
+		const toBoard = (then?: () => void, left = 3) =>
 			setTimeout(() => {
-				el.querySelector<HTMLButtonElement>(".vt-step:last-child")?.click();
-				setTimeout(() => el.querySelector<HTMLButtonElement>(".vt-board-foot .is-primary")?.click(), 0);
+				const button = el.querySelector<HTMLButtonElement>(":scope > .vt-page > .vt-page-foot .is-primary");
+				if (button && left > 0 && !el.querySelector(".vt-board")) {
+					button.click();
+					toBoard(then, left - 1);
+				} else then?.();
 			}, 0);
-		if (name === "pick") setTimeout(() => el.querySelectorAll<HTMLButtonElement>(".vt-step")[2]?.click(), 0);
+		if (name === "board") toBoard();
+		// closing はボードの Close board を押した状態（ADR-0206）
+		if (name === "closing") toBoard(() => el.querySelector<HTMLButtonElement>(".vt-board-foot .is-primary")?.click());
+		if (name === "pick") setTimeout(() => el.querySelectorAll<HTMLButtonElement>(".vt-step")[1]?.click(), 0);
 	}
 	// 取り消しのトースト（ADR-0031）。画面の右下に固定で出る
 	if (name === "board") {
