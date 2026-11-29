@@ -42,4 +42,5 @@
 | [0042](0042-product-experience-guide.md) | 承認 | 体験定義と仕様を、実装の画面例付きの HTML として決定論的に配布する |
 | [0056](0056-conflict-free-numbering.md) | 承認 | 並行する PR がぶつからないように、番号は Issue から取り、書き足す共有のファイルをなくす |
 | [0092](0092-research-report-types.md) | 承認（12 の型で試行し、記録をもとに足す・消す・直す） | 調査報告の出力を、調査の型ごとに制御する |
+| [0266](0266-squash-upstream-prs.md) | 提案 | 上流の PR はスカッシュマージにし、子の取り込みはマージコミットに保つ |
 <!-- adr-index:end -->
