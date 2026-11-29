@@ -23,7 +23,7 @@ __export(main_exports, {
   default: () => PkmTemplatePlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian18 = require("obsidian");
+var import_obsidian19 = require("obsidian");
 
 // ../shared/src/list-pane.ts
 var LIST_VIEW_PREFIXES = ["pkm-task-", "pkm-template-", "pkm-updates-", "pkm-slide-"];
@@ -2277,7 +2277,10 @@ function installNoteHeaders(plugin) {
   });
 }
 
-// src/obsidian/file-attach.ts
+// src/obsidian/asset-insert.ts
+var import_obsidian8 = require("obsidian");
+
+// ../shared/src/link-picker.ts
 var import_obsidian7 = require("obsidian");
 
 // ../shared/src/link-query.ts
@@ -2395,33 +2398,137 @@ function findMarkdownLinks(doc, range) {
   return found;
 }
 
+// ../shared/src/link-picker.ts
+var LinkPicker = class extends import_obsidian7.SuggestModal {
+  shown = PAGE_SIZE;
+  lastQuery = null;
+  source;
+  /** 行の要素と、その行のもの（プレビューで選んでいる行を引く） */
+  rowItems = /* @__PURE__ */ new WeakMap();
+  previewEl = null;
+  previewed = null;
+  selectionObserver = null;
+  constructor(app, source) {
+    super(app);
+    this.source = source;
+    registerCloseKey(this);
+    this.limit = Number.MAX_SAFE_INTEGER;
+    this.modalEl.addClass("vt-link-picker");
+    this.apply(source);
+    this.inputEl.addEventListener("keydown", (e3) => {
+      if (e3.key !== "Backspace" || this.inputEl.value !== "" || !this.source.back) return;
+      if (this.source.back(this)) e3.preventDefault();
+    });
+  }
+  /** 中身を差し替える（2 段階の検索の次の段）。打った文字は消す */
+  setSource(source, query = "") {
+    this.source = source;
+    this.apply(source);
+    this.setQuery(query);
+  }
+  setQuery(query) {
+    this.inputEl.value = query;
+    this.inputEl.dispatchEvent(new Event("input"));
+  }
+  apply(source) {
+    this.setPlaceholder(source.placeholder);
+    this.emptyStateText = source.empty ?? "No matches";
+    this.setInstructions(source.hint ? [{ command: "", purpose: source.hint }] : []);
+    this.applyPreview(source);
+  }
+  /** プレビューの区画を足すか外す。選んでいる行の印（is-selected）の変化を見て描き直す */
+  applyPreview(source) {
+    this.previewed = null;
+    if (!source.preview) {
+      this.selectionObserver?.disconnect();
+      this.selectionObserver = null;
+      this.previewEl?.remove();
+      this.previewEl = null;
+      this.modalEl.removeClass("has-preview");
+      return;
+    }
+    this.modalEl.addClass("has-preview");
+    if (!this.previewEl) {
+      this.previewEl = document.createElement("div");
+      this.previewEl.className = "vt-link-preview";
+      this.resultContainerEl.insertAdjacentElement("afterend", this.previewEl);
+    }
+    if (!this.selectionObserver) {
+      this.selectionObserver = new MutationObserver(() => this.refreshPreview());
+      this.selectionObserver.observe(this.resultContainerEl, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+    }
+    this.refreshPreview();
+  }
+  refreshPreview() {
+    const el = this.previewEl;
+    const draw = this.source.preview;
+    if (!el || !draw) return;
+    const selected = this.resultContainerEl.querySelector(".is-selected");
+    if (selected?.classList.contains("vt-link-more")) return;
+    const item2 = selected ? this.rowItems.get(selected) ?? null : null;
+    if (this.previewed && this.previewed.item === item2) return;
+    this.previewed = { item: item2 };
+    el.replaceChildren();
+    draw(item2, el);
+  }
+  onClose() {
+    this.selectionObserver?.disconnect();
+    this.selectionObserver = null;
+    super.onClose();
+  }
+  getSuggestions(query) {
+    if (query !== this.lastQuery) {
+      this.shown = PAGE_SIZE;
+      this.lastQuery = query;
+    }
+    const { items, rest } = pageOf(this.source.search(query), this.shown);
+    const rows = items.map((item2) => ({ item: item2 }));
+    if (rest > 0) rows.push({ more: rest });
+    return rows;
+  }
+  renderSuggestion(row, el) {
+    if ("more" in row) {
+      el.addClass("vt-link-more");
+      el.setText(`Load more (${row.more})`);
+      return;
+    }
+    el.addClass("vt-link-row");
+    this.rowItems.set(el, row.item);
+    this.source.render(row.item, el);
+  }
+  selectSuggestion(row, _evt) {
+    if ("more" in row) {
+      this.shown += PAGE_SIZE;
+      this.inputEl.dispatchEvent(new Event("input"));
+      return;
+    }
+    if (this.source.choose(row.item, this) === "stay") return;
+    this.close();
+  }
+  onChooseSuggestion() {
+  }
+};
+function insertAtCursor(editor, text2) {
+  editor.replaceSelection(text2);
+  editor.focus();
+}
+function renderRow(el, parts) {
+  const lead = el.createSpan({ cls: "vt-link-row-lead" });
+  parts.lead?.(lead);
+  el.createSpan({ cls: `vt-link-row-title${parts.done ? " is-done" : ""}`, text: parts.title });
+  if (parts.note) el.createSpan({ cls: "vt-link-row-note", text: parts.note });
+}
+
 // src/core/attach.ts
 var ASSET_FOLDER = "asset";
 var MAX_ATTACH_BYTES = 20 * 1024 * 1024;
-var EMBEDDABLE = /* @__PURE__ */ new Set([
-  "png",
-  "jpg",
-  "jpeg",
-  "gif",
-  "bmp",
-  "svg",
-  "webp",
-  "avif",
-  "pdf",
-  "mp3",
-  "wav",
-  "m4a",
-  "flac",
-  "ogg",
-  "oga",
-  "opus",
-  "3gp",
-  "mp4",
-  "webm",
-  "ogv",
-  "mov",
-  "mkv"
-]);
+var EMBED_KINDS = {
+  image: ["png", "jpg", "jpeg", "gif", "bmp", "svg", "webp", "avif"],
+  pdf: ["pdf"],
+  audio: ["mp3", "wav", "m4a", "flac", "ogg", "oga", "opus", "3gp"],
+  video: ["mp4", "webm", "ogv", "mov", "mkv"]
+};
+var EMBEDDABLE = new Set(Object.values(EMBED_KINDS).flat());
 function splitExt(name) {
   const dot = name.lastIndexOf(".");
   if (dot <= 0) return { stem: name, ext: "" };
@@ -2453,7 +2560,118 @@ function joinAttachments(parts, mode) {
   return parts.join(mode === "embed" ? "\n" : " ");
 }
 
+// src/core/asset-pick.ts
+var HIDDEN_EXT = /* @__PURE__ */ new Set(["d2"]);
+function assetEntries(files) {
+  const prefix = `${ASSET_FOLDER}/`;
+  return files.flatMap((f4) => {
+    if (!f4.path.startsWith(prefix)) return [];
+    const name = f4.path.slice(prefix.length);
+    if (name === "" || name.includes("/")) return [];
+    if (HIDDEN_EXT.has(splitExt(name).ext.toLowerCase())) return [];
+    return [{ path: f4.path, name, mtime: f4.mtime, size: f4.size }];
+  });
+}
+function searchAssets(assets, input) {
+  const words = input.trim().toLowerCase().split(/\s+/).filter((w3) => w3 !== "");
+  return assets.filter((a3) => {
+    const name = a3.name.toLowerCase();
+    return words.every((w3) => name.includes(w3));
+  }).sort((a3, b2) => b2.mtime - a3.mtime);
+}
+function assetKind(name) {
+  const ext = splitExt(name).ext.toLowerCase();
+  for (const [kind, exts] of Object.entries(EMBED_KINDS)) {
+    if (exts.includes(ext)) return kind;
+  }
+  return "other";
+}
+function kindIcon(kind) {
+  switch (kind) {
+    case "image":
+      return "image";
+    case "video":
+      return "file-video";
+    case "audio":
+      return "file-audio";
+    case "pdf":
+      return "file-text";
+    default:
+      return "file";
+  }
+}
+var UNITS = ["KB", "MB", "GB"];
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  let n2 = bytes / 1024;
+  let i3 = 0;
+  while (n2 >= 1024 && i3 < UNITS.length - 1) {
+    n2 /= 1024;
+    i3++;
+  }
+  return `${n2.toFixed(1)} ${UNITS[i3]}`;
+}
+
+// src/obsidian/asset-insert.ts
+function resourceOf(app, path) {
+  const file = app.vault.getFileByPath(path);
+  return file ? app.vault.getResourcePath(file) : null;
+}
+function iconBox(el, cls, name) {
+  const box = el.createSpan({ cls, attr: { "aria-hidden": "true" } });
+  (0, import_obsidian8.setIcon)(box, name);
+}
+function renderAssetRow(app, a3, el) {
+  const kind = assetKind(a3.name);
+  renderRow(el, {
+    lead: (l3) => {
+      const src = kind === "image" ? resourceOf(app, a3.path) : null;
+      if (src) l3.createEl("img", { cls: "vt-asset-thumb", attr: { src, alt: "", loading: "lazy", decoding: "async" } });
+      else iconBox(l3, "vt-asset-thumb-icon", kindIcon(kind));
+    },
+    title: a3.name,
+    note: formatBytes(a3.size)
+  });
+}
+function renderAssetPreview(app, a3, el) {
+  if (!a3) {
+    el.createDiv({ cls: "vt-asset-preview-empty", text: "No file selected" });
+    return;
+  }
+  const kind = assetKind(a3.name);
+  const media = el.createDiv({ cls: "vt-asset-preview-media" });
+  const src = kind === "image" || kind === "video" ? resourceOf(app, a3.path) : null;
+  if (src && kind === "image") {
+    media.createEl("img", { attr: { src, alt: a3.name, decoding: "async" } });
+  } else if (src && kind === "video") {
+    const video = media.createEl("video", { attr: { src, preload: "metadata", playsinline: "" } });
+    video.muted = true;
+  } else {
+    iconBox(media, "vt-asset-preview-icon", kindIcon(kind));
+  }
+  el.createDiv({ cls: "vt-asset-preview-name", text: a3.name, attr: { title: a3.name } });
+  el.createDiv({ cls: "vt-asset-preview-meta", text: `${formatBytes(a3.size)} \xB7 ${formatDateTime(new Date(a3.mtime), "YYYY-MM-DD HH:mm")}` });
+}
+function assetSource(app, editor, mode) {
+  const assets = assetEntries(app.vault.getFiles().map((f4) => ({ path: f4.path, mtime: f4.stat.mtime, size: f4.stat.size })));
+  return {
+    placeholder: mode === "embed" ? "Search asset/ to embed" : "Search asset/ to link",
+    search: (q2) => searchAssets(assets, q2),
+    render: (a3, el) => renderAssetRow(app, a3, el),
+    preview: (a3, el) => renderAssetPreview(app, a3, el),
+    choose: (a3) => insertAtCursor(editor, attachmentMarkdown(a3.path, mode)),
+    empty: assets.length === 0 ? "No files in asset/" : "No matches"
+  };
+}
+function installAssetInsert(plugin) {
+  const app = plugin.app;
+  const open = (editor, mode) => new LinkPicker(app, assetSource(app, editor, mode)).open();
+  plugin.addCommand({ id: "insert-asset-link", name: "Insert asset as link", icon: "link", editorCallback: (editor) => open(editor, "link") });
+  plugin.addCommand({ id: "insert-asset-embed", name: "Insert asset as embed", icon: "images", editorCallback: (editor) => open(editor, "embed") });
+}
+
 // src/obsidian/file-attach.ts
+var import_obsidian9 = require("obsidian");
 function pickFiles() {
   return new Promise((resolve) => {
     const input = document.createElement("input");
@@ -2475,7 +2693,7 @@ function assetNames(app) {
 }
 async function storeAttachments(app, files, report) {
   const tooLarge = files.filter((f4) => f4.size > MAX_ATTACH_BYTES);
-  if (tooLarge.length > 0) new import_obsidian7.Notice(`20MB \u3092\u8D85\u3048\u308B\u306E\u3067\u7F6E\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${tooLarge.map((f4) => f4.name).join(", ")}`);
+  if (tooLarge.length > 0) new import_obsidian9.Notice(`20MB \u3092\u8D85\u3048\u308B\u306E\u3067\u7F6E\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${tooLarge.map((f4) => f4.name).join(", ")}`);
   const ok = files.filter((f4) => f4.size <= MAX_ATTACH_BYTES);
   if (ok.length === 0) return [];
   if (!app.vault.getFolderByPath(ASSET_FOLDER)) await app.vault.createFolder(ASSET_FOLDER);
@@ -2483,7 +2701,7 @@ async function storeAttachments(app, files, report) {
   const paths = [];
   for (const file of ok) {
     const name = assetFileName(file.name, taken);
-    const path = (0, import_obsidian7.normalizePath)(`${ASSET_FOLDER}/${name}`);
+    const path = (0, import_obsidian9.normalizePath)(`${ASSET_FOLDER}/${name}`);
     try {
       await app.vault.createBinary(path, await file.arrayBuffer());
       taken.push(name);
@@ -2509,19 +2727,19 @@ function installFileAttach(plugin, report) {
 }
 
 // src/obsidian/link-insert.ts
-var import_obsidian10 = require("obsidian");
+var import_obsidian11 = require("obsidian");
 
 // ../shared/src/link-chips.ts
 var import_state = require("@codemirror/state");
 var import_view = require("@codemirror/view");
-var import_obsidian8 = require("obsidian");
+var import_obsidian10 = require("obsidian");
 function resolveVaultPath(app, path, source) {
   if (path === "") return null;
   if (app.vault.getFileByPath(path)) return path;
   return app.metadataCache.getFirstLinkpathDest(path, source)?.path ?? null;
 }
 function openPath(app, path, source, evt, onOpened) {
-  void app.workspace.openLinkText(path, source, import_obsidian8.Keymap.isModEvent(evt)).then(() => onOpened?.()).catch((e3) => console.error(e3));
+  void app.workspace.openLinkText(path, source, import_obsidian10.Keymap.isModEvent(evt)).then(() => onOpened?.()).catch((e3) => console.error(e3));
 }
 var ChipWidget = class extends import_view.WidgetType {
   chip;
@@ -2561,8 +2779,8 @@ function buildDecorations(view, app, opts) {
   return chipDecorations(view.state, view.visibleRanges, app, opts);
 }
 function chipDecorations(state, visible, app, opts) {
-  if (!state.field(import_obsidian8.editorLivePreviewField, false)) return import_view.Decoration.none;
-  const source = state.field(import_obsidian8.editorInfoField, false)?.file?.path ?? "";
+  if (!state.field(import_obsidian10.editorLivePreviewField, false)) return import_view.Decoration.none;
+  const source = state.field(import_obsidian10.editorInfoField, false)?.file?.path ?? "";
   const doc = state.doc.toString();
   const ranges = [];
   const seen = /* @__PURE__ */ new Set();
@@ -2593,7 +2811,7 @@ function installLinkChips(plugin, opts) {
         this.decorations = buildDecorations(view, app, opts);
       }
       update(u4) {
-        const modeChanged = u4.startState.field(import_obsidian8.editorLivePreviewField, false) !== u4.state.field(import_obsidian8.editorLivePreviewField, false);
+        const modeChanged = u4.startState.field(import_obsidian10.editorLivePreviewField, false) !== u4.state.field(import_obsidian10.editorLivePreviewField, false);
         const asked = u4.transactions.some((t3) => t3.effects.some((e3) => e3.is(refresh)));
         if (u4.docChanged || u4.selectionSet || u4.viewportChanged || modeChanged || asked) this.decorations = buildDecorations(u4.view, app, opts);
       }
@@ -2652,86 +2870,11 @@ function installLinkChips(plugin, opts) {
         e3.stopPropagation();
         openPath(app, chip.open, ctx.sourcePath, e3, chip.onOpened);
       });
-      const child = new import_obsidian8.MarkdownRenderChild(a3);
+      const child = new import_obsidian10.MarkdownRenderChild(a3);
       child.onload = () => child.register(opts.subscribe(draw));
       ctx.addChild(child);
     }
   });
-}
-
-// ../shared/src/link-picker.ts
-var import_obsidian9 = require("obsidian");
-var LinkPicker = class extends import_obsidian9.SuggestModal {
-  shown = PAGE_SIZE;
-  lastQuery = null;
-  source;
-  constructor(app, source) {
-    super(app);
-    this.source = source;
-    registerCloseKey(this);
-    this.limit = Number.MAX_SAFE_INTEGER;
-    this.modalEl.addClass("vt-link-picker");
-    this.apply(source);
-    this.inputEl.addEventListener("keydown", (e3) => {
-      if (e3.key !== "Backspace" || this.inputEl.value !== "" || !this.source.back) return;
-      if (this.source.back(this)) e3.preventDefault();
-    });
-  }
-  /** 中身を差し替える（2 段階の検索の次の段）。打った文字は消す */
-  setSource(source, query = "") {
-    this.source = source;
-    this.apply(source);
-    this.setQuery(query);
-  }
-  setQuery(query) {
-    this.inputEl.value = query;
-    this.inputEl.dispatchEvent(new Event("input"));
-  }
-  apply(source) {
-    this.setPlaceholder(source.placeholder);
-    this.emptyStateText = source.empty ?? "No matches";
-    this.setInstructions(source.hint ? [{ command: "", purpose: source.hint }] : []);
-  }
-  getSuggestions(query) {
-    if (query !== this.lastQuery) {
-      this.shown = PAGE_SIZE;
-      this.lastQuery = query;
-    }
-    const { items, rest } = pageOf(this.source.search(query), this.shown);
-    const rows = items.map((item2) => ({ item: item2 }));
-    if (rest > 0) rows.push({ more: rest });
-    return rows;
-  }
-  renderSuggestion(row, el) {
-    if ("more" in row) {
-      el.addClass("vt-link-more");
-      el.setText(`Load more (${row.more})`);
-      return;
-    }
-    el.addClass("vt-link-row");
-    this.source.render(row.item, el);
-  }
-  selectSuggestion(row, _evt) {
-    if ("more" in row) {
-      this.shown += PAGE_SIZE;
-      this.inputEl.dispatchEvent(new Event("input"));
-      return;
-    }
-    if (this.source.choose(row.item, this) === "stay") return;
-    this.close();
-  }
-  onChooseSuggestion() {
-  }
-};
-function insertAtCursor(editor, text2) {
-  editor.replaceSelection(text2);
-  editor.focus();
-}
-function renderRow(el, parts) {
-  const lead = el.createSpan({ cls: "vt-link-row-lead" });
-  parts.lead?.(lead);
-  el.createSpan({ cls: `vt-link-row-title${parts.done ? " is-done" : ""}`, text: parts.title });
-  if (parts.note) el.createSpan({ cls: "vt-link-row-note", text: parts.note });
 }
 
 // src/core/link-search.ts
@@ -2803,7 +2946,7 @@ function linkIcon(path, anchor, type) {
 // src/obsidian/link-insert.ts
 function icon(el, name) {
   const span = el.createSpan({ cls: "vt-icon", attr: { "aria-hidden": "true" } });
-  (0, import_obsidian10.setIcon)(span, name);
+  (0, import_obsidian11.setIcon)(span, name);
 }
 var recencyOf = (app) => (path) => app.vault.getFileByPath(path)?.stat.mtime ?? 0;
 function noteRow(n2, el) {
@@ -2913,11 +3056,11 @@ function chipFor(app, t3) {
   const path = resolveVaultPath(app, t3.path, t3.source);
   if (!path) return null;
   const file = app.vault.getFileByPath(path);
-  if (!(file instanceof import_obsidian10.TFile)) return null;
+  if (!(file instanceof import_obsidian11.TFile)) return null;
   const type = file.extension === "md" ? app.metadataCache.getFileCache(file)?.frontmatter?.type : void 0;
   const name = linkIcon(path, t3.anchor, type);
   if (!name) return null;
-  return { mode: "before", key: name, render: (el) => (0, import_obsidian10.setIcon)(el, name) };
+  return { mode: "before", key: name, render: (el) => (0, import_obsidian11.setIcon)(el, name) };
 }
 function installLinkInsert(plugin, manager, report) {
   const app = plugin.app;
@@ -2994,7 +3137,7 @@ var slashSessionField = sessionField(SLASH_TRIGGER);
 var atSessionField = sessionField(AT_TRIGGER);
 
 // src/obsidian/SnippetSuggest.ts
-var import_obsidian11 = require("obsidian");
+var import_obsidian12 = require("obsidian");
 var SNIPPET_KIND = {
   label: "Snippet",
   field: slashSessionField,
@@ -3007,7 +3150,7 @@ var INLINE_KIND = {
   load: (m3) => m3.loadInlineTemplates(),
   bodyOf: (s3) => inlineBody(s3.body)
 };
-var SnippetSuggest = class extends import_obsidian11.EditorSuggest {
+var SnippetSuggest = class extends import_obsidian12.EditorSuggest {
   constructor(app, manager, kind = SNIPPET_KIND) {
     super(app);
     this.manager = manager;
@@ -3102,14 +3245,14 @@ var SnippetSuggest = class extends import_obsidian11.EditorSuggest {
     if (commands.executeCommandById(command)) return;
     editor.replaceRange(typed, start);
     editor.setCursor(editor.offsetToPos(editor.posToOffset(start) + typed.length));
-    new import_obsidian11.Notice(`${command} \u3092\u5B9F\u884C\u3067\u304D\u307E\u305B\u3093\uFF08${command.split(":")[0]} \u304C\u6709\u52B9\u306B\u306A\u3063\u3066\u3044\u307E\u305B\u3093\uFF09`);
+    new import_obsidian12.Notice(`${command} \u3092\u5B9F\u884C\u3067\u304D\u307E\u305B\u3093\uFF08${command.split(":")[0]} \u304C\u6709\u52B9\u306B\u306A\u3063\u3066\u3044\u307E\u305B\u3093\uFF09`);
   }
 };
 
 // src/obsidian/view.ts
-var import_obsidian12 = require("obsidian");
+var import_obsidian13 = require("obsidian");
 function preactViewCreator(spec, app) {
-  class PreactView extends import_obsidian12.ItemView {
+  class PreactView extends import_obsidian13.ItemView {
     getViewType() {
       return spec.type;
     }
@@ -3131,10 +3274,10 @@ function preactViewCreator(spec, app) {
 }
 
 // src/views/NoteListView.tsx
-var import_obsidian15 = require("obsidian");
+var import_obsidian16 = require("obsidian");
 
 // src/views/NoteFolders.tsx
-var import_obsidian14 = require("obsidian");
+var import_obsidian15 = require("obsidian");
 
 // src/core/note-folders.ts
 var NOTE_ROOT = "note";
@@ -3202,18 +3345,18 @@ function isDeletable(files, folder) {
 }
 
 // src/obsidian/note-folder-actions.ts
-var import_obsidian13 = require("obsidian");
+var import_obsidian14 = require("obsidian");
 function collectNoteFolders(app) {
   const folders = [];
   const files = [];
   const walk = (node) => {
-    if (node instanceof import_obsidian13.TFolder) {
+    if (node instanceof import_obsidian14.TFolder) {
       folders.push(node.path);
       for (const c3 of node.children) walk(c3);
     } else files.push(node.path);
   };
   const root = app.vault.getAbstractFileByPath(NOTE_ROOT);
-  if (root instanceof import_obsidian13.TFolder) walk(root);
+  if (root instanceof import_obsidian14.TFolder) walk(root);
   return { folders: noteFolders(folders), files };
 }
 var NoteFolderActions = class {
@@ -3248,7 +3391,7 @@ var NoteFolderActions = class {
     const { folders } = collectNoteFolders(this.app);
     const choices = folders.filter((f4) => !("error" in moveTarget(folders, path, f4, this.exists)));
     if (choices.length === 0) {
-      new import_obsidian13.Notice("\u52D5\u304B\u305B\u308B\u5148\u306E\u30D5\u30A9\u30EB\u30C0\u304C\u3042\u308A\u307E\u305B\u3093\u3002\u5148\u306B New folder \u3067\u30D5\u30A9\u30EB\u30C0\u3092\u4F5C\u3063\u3066\u304F\u3060\u3055\u3044");
+      new import_obsidian14.Notice("\u52D5\u304B\u305B\u308B\u5148\u306E\u30D5\u30A9\u30EB\u30C0\u304C\u3042\u308A\u307E\u305B\u3093\u3002\u5148\u306B New folder \u3067\u30D5\u30A9\u30EB\u30C0\u3092\u4F5C\u3063\u3066\u304F\u3060\u3055\u3044");
       return;
     }
     new FolderModal(this.app, choices, (dest) => void this.move(path, dest)).open();
@@ -3258,7 +3401,7 @@ var NoteFolderActions = class {
     const { folders } = collectNoteFolders(this.app);
     const target = moveTarget(folders, path, dest, this.exists);
     if ("error" in target) {
-      new import_obsidian13.Notice(target.error);
+      new import_obsidian14.Notice(target.error);
       return;
     }
     await this.ensureRoot();
@@ -3267,25 +3410,25 @@ var NoteFolderActions = class {
   /** 中に .gitkeep しかないフォルダを消す（ゴミ箱へ） */
   async deleteFolder(path) {
     const folder = this.app.vault.getAbstractFileByPath(path);
-    if (!(folder instanceof import_obsidian13.TFolder)) return;
+    if (!(folder instanceof import_obsidian14.TFolder)) return;
     if (!isDeletable(collectNoteFolders(this.app).files, path)) {
-      new import_obsidian13.Notice("\u30D5\u30A1\u30A4\u30EB\u306E\u5165\u3063\u3066\u3044\u308B\u30D5\u30A9\u30EB\u30C0\u306F\u6D88\u305B\u307E\u305B\u3093\u3002\u5148\u306B\u4E2D\u306E\u30CE\u30FC\u30C8\u3092\u52D5\u304B\u3057\u3066\u304F\u3060\u3055\u3044");
+      new import_obsidian14.Notice("\u30D5\u30A1\u30A4\u30EB\u306E\u5165\u3063\u3066\u3044\u308B\u30D5\u30A9\u30EB\u30C0\u306F\u6D88\u305B\u307E\u305B\u3093\u3002\u5148\u306B\u4E2D\u306E\u30CE\u30FC\u30C8\u3092\u52D5\u304B\u3057\u3066\u304F\u3060\u3055\u3044");
       return;
     }
     await this.app.fileManager.trashFile(folder);
   }
   async open(path, newTab) {
     const file = this.app.vault.getFileByPath(path);
-    if (file) await openInNotePane(this.app.workspace, file, { phone: import_obsidian13.Platform.isPhone, newTab });
+    if (file) await openInNotePane(this.app.workspace, file, { phone: import_obsidian14.Platform.isPhone, newTab });
   }
   async relocate(from, to) {
     const node = this.app.vault.getAbstractFileByPath(from);
     if (node === null) return;
     try {
       await this.app.fileManager.renameFile(node, to);
-      new import_obsidian13.Notice(`${node instanceof import_obsidian13.TFile ? node.basename : from} \u3092 ${parentOfPath(to)}/ \u306B\u52D5\u304B\u3057\u307E\u3057\u305F`);
+      new import_obsidian14.Notice(`${node instanceof import_obsidian14.TFile ? node.basename : from} \u3092 ${parentOfPath(to)}/ \u306B\u52D5\u304B\u3057\u307E\u3057\u305F`);
     } catch (e3) {
-      new import_obsidian13.Notice(`\u52D5\u304B\u305B\u307E\u305B\u3093\u3067\u3057\u305F: ${e3 instanceof Error ? e3.message : String(e3)}`);
+      new import_obsidian14.Notice(`\u52D5\u304B\u305B\u307E\u305B\u3093\u3067\u3057\u305F: ${e3 instanceof Error ? e3.message : String(e3)}`);
     }
   }
 };
@@ -3295,7 +3438,7 @@ function parentOfPath(path) {
 function errorOf(r3) {
   return "error" in r3 ? r3.error : null;
 }
-var NameModal = class extends import_obsidian13.Modal {
+var NameModal = class extends import_obsidian14.Modal {
   constructor(app, spec, submit) {
     super(app);
     this.spec = spec;
@@ -3323,10 +3466,10 @@ var NameModal = class extends import_obsidian13.Modal {
         await this.submit(value);
         this.close();
       } catch (e3) {
-        new import_obsidian13.Notice(`\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${e3 instanceof Error ? e3.message : String(e3)}`);
+        new import_obsidian14.Notice(`\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${e3 instanceof Error ? e3.message : String(e3)}`);
       }
     };
-    new import_obsidian13.Setting(this.contentEl).setName("Name").addText((text2) => {
+    new import_obsidian14.Setting(this.contentEl).setName("Name").addText((text2) => {
       text2.setValue(value).onChange((v3) => {
         value = v3.trim();
         update();
@@ -3340,7 +3483,7 @@ var NameModal = class extends import_obsidian13.Modal {
       window.setTimeout(() => text2.inputEl.select(), 0);
     });
     this.contentEl.appendChild(hint);
-    new import_obsidian13.Setting(this.contentEl).addButton((b2) => b2.setButtonText("Cancel").onClick(() => this.close())).addButton((b2) => {
+    new import_obsidian14.Setting(this.contentEl).addButton((b2) => b2.setButtonText("Cancel").onClick(() => this.close())).addButton((b2) => {
       button = b2.buttonEl;
       b2.setButtonText(this.spec.cta).setCta().onClick(() => void run());
     });
@@ -3350,7 +3493,7 @@ var NameModal = class extends import_obsidian13.Modal {
     this.contentEl.empty();
   }
 };
-var FolderModal = class extends import_obsidian13.FuzzySuggestModal {
+var FolderModal = class extends import_obsidian14.FuzzySuggestModal {
   constructor(app, folders, choose) {
     super(app);
     this.folders = folders;
@@ -3388,7 +3531,7 @@ function NoteFolders({ app, notes, tick, query }) {
   const [sort, setSort] = d2("created");
   const [open, setOpen] = d2(() => loadOpen(app));
   const [dropOn, setDropOn] = d2(null);
-  const canDrag = !import_obsidian14.Platform.isMobile;
+  const canDrag = !import_obsidian15.Platform.isMobile;
   const snapshot = T2(() => collectNoteFolders(app), [app, tick]);
   const byPath = T2(() => new Map(notes.map((n2) => [n2.path, n2])), [notes]);
   const paths = T2(() => notes.map((n2) => n2.path), [notes]);
@@ -3414,7 +3557,7 @@ function NoteFolders({ app, notes, tick, query }) {
   const folderMenu = (e3, f4) => {
     e3.preventDefault();
     e3.stopPropagation();
-    const menu = new import_obsidian14.Menu();
+    const menu = new import_obsidian15.Menu();
     menu.addItem((i3) => i3.setTitle("New folder").setIcon("folder-plus").onClick(() => actions.newFolder(f4)));
     menu.addItem((i3) => i3.setTitle("Rename").setIcon("pencil").onClick(() => actions.rename(f4)));
     menu.addItem((i3) => i3.setTitle("Move to\u2026").setIcon("folder-input").onClick(() => actions.moveTo(f4)));
@@ -3427,7 +3570,7 @@ function NoteFolders({ app, notes, tick, query }) {
   const noteMenu = (e3, n2) => {
     e3.preventDefault();
     e3.stopPropagation();
-    const menu = new import_obsidian14.Menu();
+    const menu = new import_obsidian15.Menu();
     menu.addItem((i3) => i3.setTitle("Open in new tab").setIcon("file-plus").onClick(() => void actions.open(n2.path, true)));
     menu.addItem((i3) => i3.setTitle("Move to\u2026").setIcon("folder-input").onClick(() => actions.moveTo(n2.path)));
     menu.showAtMouseEvent(e3);
@@ -3576,7 +3719,7 @@ function NoteList({ app, spec }) {
   const toggle = (key) => setSort((s3) => s3.key === key ? { key, order: s3.order === "asc" ? "desc" : "asc" } : { key, order: key === "title" ? "asc" : "desc" });
   const open = (path) => {
     const file = app.vault.getFileByPath(path);
-    if (file) void openInNotePane(app.workspace, file, { newTab: false, phone: import_obsidian15.Platform.isPhone });
+    if (file) void openInNotePane(app.workspace, file, { newTab: false, phone: import_obsidian16.Platform.isPhone });
   };
   const choose = (next) => {
     setMode(next);
@@ -3603,11 +3746,11 @@ var NoteListView = make(SPECS.note);
 var SourceListView = make(SPECS.source);
 
 // src/views/TmpListView.tsx
-var import_obsidian17 = require("obsidian");
+var import_obsidian18 = require("obsidian");
 
 // src/obsidian/ConfirmDeleteModal.ts
-var import_obsidian16 = require("obsidian");
-var ConfirmDeleteModal = class extends import_obsidian16.Modal {
+var import_obsidian17 = require("obsidian");
+var ConfirmDeleteModal = class extends import_obsidian17.Modal {
   constructor(app, path, onConfirm) {
     super(app);
     this.path = path;
@@ -3619,7 +3762,7 @@ var ConfirmDeleteModal = class extends import_obsidian16.Modal {
   onOpen() {
     this.setTitle("Delete file");
     this.contentEl.createEl("p", { text: `${this.path} \u3092\u524A\u9664\u3057\u307E\u3059\uFF08Obsidian \u306E\u300C\u524A\u9664\u3057\u305F\u30D5\u30A1\u30A4\u30EB\u300D\u306E\u8A2D\u5B9A\u306B\u5F93\u3044\u307E\u3059\uFF09\u3002` });
-    new import_obsidian16.Setting(this.contentEl).addButton(
+    new import_obsidian17.Setting(this.contentEl).addButton(
       (b2) => b2.setButtonText("Delete").setWarning().onClick(() => {
         this.close();
         this.onConfirm();
@@ -3655,20 +3798,20 @@ function TmpListView({ app }) {
     const file = app.vault.getFileByPath(entry.path);
     if (!file) return;
     if (openableInObsidian(entry.ext)) {
-      void openInNotePane(app.workspace, file, { newTab: false, phone: import_obsidian17.Platform.isPhone });
+      void openInNotePane(app.workspace, file, { newTab: false, phone: import_obsidian18.Platform.isPhone });
       return;
     }
     const withDefault = app;
-    if (import_obsidian17.Platform.isDesktopApp && typeof withDefault.openWithDefaultApp === "function") withDefault.openWithDefaultApp(file.path);
-    else new import_obsidian17.Notice(`${entry.name} \u306F Obsidian \u3067\u958B\u3051\u307E\u305B\u3093`);
+    if (import_obsidian18.Platform.isDesktopApp && typeof withDefault.openWithDefaultApp === "function") withDefault.openWithDefaultApp(file.path);
+    else new import_obsidian18.Notice(`${entry.name} \u306F Obsidian \u3067\u958B\u3051\u307E\u305B\u3093`);
   };
   const remove = (entry) => {
     new ConfirmDeleteModal(app, entry.path, () => {
       const file = app.vault.getAbstractFileByPath(entry.path);
-      if (!(file instanceof import_obsidian17.TFile)) return;
+      if (!(file instanceof import_obsidian18.TFile)) return;
       app.fileManager.trashFile(file).catch((e3) => {
         console.error("pkm-template: \u524A\u9664\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F", e3);
-        new import_obsidian17.Notice(`\u524A\u9664\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${e3 instanceof Error ? e3.message : String(e3)}`);
+        new import_obsidian18.Notice(`\u524A\u9664\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${e3 instanceof Error ? e3.message : String(e3)}`);
       });
     }).open();
   };
@@ -3698,12 +3841,12 @@ var LIST_VIEWS = [
   // tmp/ のファイル（ADR-0045）。Markdown 以外も出す
   { type: "pkm-template-tmp-list", title: "Temporary files", icon: "folder-clock", component: TmpListView }
 ];
-var PkmTemplatePlugin = class extends import_obsidian18.Plugin {
+var PkmTemplatePlugin = class extends import_obsidian19.Plugin {
   manager;
   async onload() {
     this.manager = new TemplateManager(this.app);
     const openCreateModal = async () => {
-      const view = this.app.workspace.getActiveViewOfType(import_obsidian18.MarkdownView);
+      const view = this.app.workspace.getActiveViewOfType(import_obsidian19.MarkdownView);
       const linkEditor = view && view.getMode() === "source" && view.editor.hasFocus() ? view.editor : null;
       try {
         const templates = await this.manager.loadEnabledTemplates();
@@ -3740,14 +3883,15 @@ var PkmTemplatePlugin = class extends import_obsidian18.Plugin {
     this.registerEditorSuggest(new SnippetSuggest(this.app, this.manager, INLINE_KIND));
     installLinkInsert(this, this.manager, (msg, err) => this.report(msg, err));
     installFileAttach(this, (msg, err) => this.report(msg, err));
+    installAssetInsert(this);
   }
   /** 一覧 View は左の固定ペインに開く（ADR-0033） */
   async openView(type) {
-    await openListView(this.app.workspace, type, { phone: import_obsidian18.Platform.isPhone });
+    await openListView(this.app.workspace, type, { phone: import_obsidian19.Platform.isPhone });
   }
   report(message, error) {
     if (error !== void 0) console.error(`pkm-template: ${message}`, error);
     const detail = error instanceof Error ? `: ${error.message}` : "";
-    new import_obsidian18.Notice(`${message}${detail}`);
+    new import_obsidian19.Notice(`${message}${detail}`);
   }
 };

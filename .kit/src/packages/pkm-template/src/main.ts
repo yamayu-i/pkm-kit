@@ -3,6 +3,7 @@ import { openListView } from "../../shared/src/list-pane.ts";
 import { CreateNoteModal } from "./obsidian/CreateNoteModal";
 import { TemplateManager } from "./obsidian/creator";
 import { installNoteHeaders } from "./obsidian/header-mount";
+import { installAssetInsert } from "./obsidian/asset-insert";
 import { installFileAttach } from "./obsidian/file-attach";
 import { installLinkInsert } from "./obsidian/link-insert";
 import { atSessionField, slashSessionField } from "./obsidian/snippet-session";
@@ -75,6 +76,8 @@ export default class PkmTemplatePlugin extends Plugin {
 		installLinkInsert(this, this.manager, (msg, err) => this.report(msg, err));
 		// @file・/file でローカルのファイルを asset/ に置いて入れる（ADR-0249）
 		installFileAttach(this, (msg, err) => this.report(msg, err));
+		// @asset・/asset で asset/ にあるファイルをプレビューしながら選んで入れる（ADR-0258）
+		installAssetInsert(this);
 	}
 
 	/** 一覧 View は左の固定ペインに開く（ADR-0033） */

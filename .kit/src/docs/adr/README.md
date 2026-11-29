@@ -128,5 +128,5 @@
 | [0251](0251-quote-paste-and-copy.md) | 承認 | 引用の中への複数行の貼り付けと、引用・コールアウトのコピーボタン（pkm-markdown） |
 | [0253](0253-html-open-in-browser.md) | 承認 | スライド以外の HTML も OS のブラウザで開けるようにする（pkm-html） |
 | [0255](0255-calendar-lane-and-sub-calendar-or-period.md) | 承認 | 今日の Calendar をボードの最上部の欄に出し、サブの Calendar と期間を両立させない |
-| [0258](0258-asset-picker-with-preview.md) | 提案 | /asset と @asset で、asset/ にあるファイルをプレビューしながら選んで入れる |
+| [0258](0258-asset-picker-with-preview.md) | 承認 | /asset と @asset で、asset/ にあるファイルをプレビューしながら選んで入れる |
 <!-- adr-index:end -->

@@ -10,15 +10,17 @@ export const MAX_ATTACH_BYTES = 20 * 1024 * 1024;
 
 export type AttachMode = "link" | "embed";
 
-/** Obsidian が埋め込みで表示できる拡張子 */
-const EMBEDDABLE = new Set([
-	"png", "jpg", "jpeg", "gif", "bmp", "svg", "webp", "avif",
-	"pdf",
-	"mp3", "wav", "m4a", "flac", "ogg", "oga", "opus", "3gp",
-	"mp4", "webm", "ogv", "mov", "mkv",
-]);
+/** Obsidian が埋め込みで表示できる拡張子（種類ごと）。/asset の縮小画像とプレビューも使う（ADR-0258） */
+export const EMBED_KINDS = {
+	image: ["png", "jpg", "jpeg", "gif", "bmp", "svg", "webp", "avif"],
+	pdf: ["pdf"],
+	audio: ["mp3", "wav", "m4a", "flac", "ogg", "oga", "opus", "3gp"],
+	video: ["mp4", "webm", "ogv", "mov", "mkv"],
+} as const;
 
-function splitExt(name: string): { stem: string; ext: string } {
+const EMBEDDABLE = new Set<string>(Object.values(EMBED_KINDS).flat());
+
+export function splitExt(name: string): { stem: string; ext: string } {
 	const dot = name.lastIndexOf(".");
 	if (dot <= 0) return { stem: name, ext: "" };
 	return { stem: name.slice(0, dot), ext: name.slice(dot + 1) };
