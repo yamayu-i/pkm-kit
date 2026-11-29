@@ -1,7 +1,7 @@
 # task board
 
-- 種類: View（[Today](task-today.md) の最後の段階）
-- 開き方: Today の段階「ボード」
+- 種類: View（[Today](task-today.md) の段取りのあとの画面）
+- 開き方: Today の段取り（Calendar → Pick）の Done。段取り済みの日は Today を開くと最初から出る
 - 場面: [朝の計画](../jobs/task-plan-day.md)、[作業しながら残す](../jobs/task-work.md)、[一日の締め](../jobs/task-close-day.md)
 
 ## 今の振る舞い
@@ -12,6 +12,7 @@
 - 星ボタン: 済み以外のカードの右（再生ボタンの前）。押すと Top 4 に入れ / 外す（付いているときは塗る）。4 件あるときは入れずに知らせる
 - 記録の時刻を直すボタン（`history` のアイコン。色なしの小さい丸）: 再生 / 停止の左。押すと From / To の 2 欄のダイアログを開き、再生の押し忘れ・止め忘れを入力言語の日時（`-22m`、`2200`、`2200 -1d` など。時刻だけなら From は今より前、To は From より後のいちばん近いその時刻。[ADR-0228](../../../../src/docs/adr/0228-date-time-input-language.md)）かカレンダーと時計で直す。記録中なら To が空の再生で開始だけを直して続け、To を入れた停止で止める。記録していないなら再生で From から始め、停止で From〜To の記録を足す（[ADR-0193](../../../../src/docs/adr/0193-worklog-quick-edit.md)）。幅 480px 以下では隠し、`···` のメニューの Edit times から開く
 - `···` のメニュー: Add to Top 4 / Remove from Top 4（Calendar の欄のカードには Add to Top 4 を出さない）、Move up / Move down（Top 4 と Up next の同じ欄の中）、Open、Remove from board。PC では Top 4 と Up next の間と中をドラッグで並べ替えられ、Top 4 に落とすと ★ が付く。並びは翌日以降にも引き継ぎ、★ はその日だけ
+- 見出しの「Plan」: Today の段取り（Calendar・Pick）に戻る。Calendar に期限切れか Missed があれば赤い点。段取りの段階に何もなければ押せない（[ADR-0262](../../../../src/docs/adr/0262-daily-plan-once-and-next-in-organize.md)）
 - Add issue: issue を検索して載せるか、新しく作って載せる。今日が Calendar の日でないサブイシューも `i-12 › 題` の形で候補に出る。載せても日付は書かない（ADR-0152）
 - status を変えると、右下に「N件のステータスが変更されました。 元に戻す ›」が 5 秒出て、まとめて取り消せる
 - 未完了の一覧（Not done の欄）はない。未完了のカードは欄に出ているので、そこで片付ける（[ADR-0206](../../../../src/docs/adr/0206-closing-view-and-routine-category.md)）

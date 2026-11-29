@@ -32,8 +32,8 @@ export function closingWindow(date: LocalDate, graceHour: number): { fromMs: num
 
 const inWindow = (ms: number, w: { fromMs: number; toMs: number }) => ms >= w.fromMs && ms < w.toMs;
 
-/** 猶予の間か（暦の今日の 0 時から猶予の時刻まで） */
-function inGrace(now: Date, graceHour: number): boolean {
+/** 猶予の間か（暦の今日の 0 時から猶予の時刻まで）。Today はこの間、新しい日の段取りを始めない（ADR-0262） */
+export function inGrace(now: Date, graceHour: number): boolean {
 	return now.getHours() < graceHour;
 }
 

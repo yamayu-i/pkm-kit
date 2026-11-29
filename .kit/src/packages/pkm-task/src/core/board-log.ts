@@ -11,6 +11,8 @@ export type BoardOp =
 	| { op: "carry"; task: string }
 	| { op: "close"; tasks: string[] }
 	| { op: "reopen" }
+	/** その日の段取りを済ませた（ADR-0262）。取り消しはない */
+	| { op: "plan" }
 	/** ★ 今日の最重要（ADR-0137）。その日だけ */
 	| { op: "star"; task: string; on: boolean }
 	/** ボードの並び全体（ADR-0114, 0137）。BoardState は変えず、並びの履歴から決める */
@@ -65,6 +67,8 @@ function parseOp(o: Record<string, unknown>): BoardOp | typeof IGNORED | null {
 			return Array.isArray(o.tasks) && o.tasks.every((id) => typeof id === "string" && id) ? { op: "close", tasks: o.tasks as string[] } : null;
 		case "reopen":
 			return { op: "reopen" };
+		case "plan":
+			return { op: "plan" };
 		case "order":
 			if ("group" in o) return IGNORED;
 			return Array.isArray(o.tasks) && o.tasks.every((id) => typeof id === "string" && id) ? { op: "order", tasks: o.tasks as string[] } : null;
@@ -151,6 +155,9 @@ function apply(board: BoardState, op: BoardOp): void {
 		case "reopen":
 			board.closed = op.op === "close";
 			break;
+		case "plan":
+			board.planned = true;
+			break;
 		case "order":
 			break;
 	}
@@ -164,6 +171,7 @@ export function renameBoardOp(op: BoardOp, rename: (key: string) => string): Boa
 		case "order":
 			return { op: "order", tasks: op.tasks.map(rename) };
 		case "reopen":
+		case "plan":
 			return op;
 		default:
 			return { ...op, task: rename(op.task) };

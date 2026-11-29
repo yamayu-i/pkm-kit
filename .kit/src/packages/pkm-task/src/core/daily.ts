@@ -76,14 +76,79 @@ export function cautionSubs(index: TaskIndex, today: LocalDate, days = 3): SubIs
 }
 
 /**
- * DailyTaskView の今の段階（ADR-0150）。手で選んだ段階があればそれ（Board 以外は片付いたら次へ）。
- * なければ、飛ばしていない、件数のある最初の段階。どれもなければ最後の段階（Board）
+ * 段取りの今の段階（ADR-0150, 0262）。手で選んだ段階があればそれ（片付いたら次へ）。
+ * なければ、飛ばしていない、件数のある最初の段階。どれもなければ null（段取りが終わり、Board に移る）
  */
-export function currentStep<K extends string>(steps: readonly K[], counts: Record<K, number>, passed: ReadonlySet<K>, manual: K | null): K {
-	const last = steps[steps.length - 1]!;
-	if (manual !== null && (manual === last || counts[manual] > 0)) return manual;
-	return steps.find((s) => s !== last && counts[s] > 0 && !passed.has(s)) ?? last;
+export function currentStep<K extends string>(steps: readonly K[], counts: Record<K, number>, passed: ReadonlySet<K>, manual: K | null): K | null {
+	if (manual !== null && counts[manual] > 0) return manual;
+	return steps.find((s) => counts[s] > 0 && !passed.has(s)) ?? null;
 }
+
+/** Today に何を出すかの材料（ADR-0262） */
+export interface TodayScreenState {
+	/** 今日のボードの段取りを済ませた（ボードの plan） */
+	planned: boolean;
+	/** 締めの猶予の間（ADR-0226）。新しい日の段取りを始めない */
+	hold: boolean;
+	/** Board の Plan で段取りに戻っている */
+	planning: boolean;
+}
+
+/**
+ * Today の画面（ADR-0262）。段取り済みの日と猶予の間は、Plan で戻らない限り Board。
+ * ほかは段取りの段階で、段階が残っていなければ Board
+ */
+export function todayScreen<K extends string>(steps: readonly K[], counts: Record<K, number>, passed: ReadonlySet<K>, manual: K | null, state: TodayScreenState): K | "board" {
+	if ((state.planned || state.hold) && !state.planning) return "board";
+	return currentStep(steps, counts, passed, manual) ?? "board";
+}
+
+/** Calendar の段階の行の理由（ADR-0262）。期限切れ（deadline・サブの end）、soft deadline の期限切れ、Missed（Calendar の日を過ぎた） */
+export type CalendarReason = "overdue" | "soft-overdue" | "missed";
+
+/** Calendar の段階の 1 行。1 つの issue・サブは理由がいくつあっても 1 行（ADR-0262） */
+export type CalendarRow =
+	| { kind: "issue"; key: string; issue: Issue; reasons: CalendarReason[]; since: LocalDate }
+	| { kind: "sub"; key: string; sub: SubIssue; reasons: CalendarReason[]; since: LocalDate };
+
+const REASON_ORDER: readonly CalendarReason[] = ["overdue", "soft-overdue", "missed"];
+
+/** Calendar の段階の行（ADR-0262）。期限切れと Missed を 1 対象 1 行にまとめ、いちばん古い日付の順に並べる */
+export function calendarRows(index: TaskIndex, today: LocalDate): CalendarRow[] {
+	const rows = new Map<string, CalendarRow>();
+	const add = (row: CalendarRow, reason: CalendarReason, date: LocalDate) => {
+		const r = rows.get(row.key) ?? row;
+		if (!r.reasons.includes(reason)) r.reasons.push(reason);
+		if (date < r.since) r.since = date;
+		rows.set(r.key, r);
+	};
+	const issue = (i: Issue): CalendarRow => ({ kind: "issue", key: i.id, issue: i, reasons: [], since: "9999-12-31" });
+	const sub = (s: SubIssue): CalendarRow => ({ kind: "sub", key: s.key, sub: s, reasons: [], since: "9999-12-31" });
+	const issues = [...index.issues.values()];
+	const dead = deadIssues(issues, today);
+	for (const i of dead.deadline) add(issue(i), "overdue", i.deadline!);
+	for (const i of dead.softDeadline) add(issue(i), "soft-overdue", i.softDeadline!);
+	for (const i of missedIssues(issues, today)) add(issue(i), "missed", i.scheduled!);
+	for (const s of deadSubs(index, today)) add(sub(s), "overdue", s.end!);
+	for (const s of missedSubs(index, today)) add(sub(s), "missed", s.scheduled!);
+	for (const r of rows.values()) r.reasons.sort((a, b) => REASON_ORDER.indexOf(a) - REASON_ORDER.indexOf(b));
+	return [...rows.values()].sort((a, b) => a.since.localeCompare(b.since) || a.key.localeCompare(b.key, "en", { numeric: true }));
+}
+
+/** Pick の行の期限の印（ADR-0262）。期限切れか、days 日以内（今日を含む） */
+export type DueMark = "overdue" | "due-soon";
+
+export function dueMark(dates: readonly (LocalDate | null)[], today: LocalDate, days = 3): DueMark | null {
+	const set = dates.filter((d): d is LocalDate => d !== null);
+	if (set.some((d) => d < today)) return "overdue";
+	if (set.some((d) => diffDays(d, today) <= days)) return "due-soon";
+	return null;
+}
+
+/** issue の期限の印（deadline と soft deadline） */
+export const issueDueMark = (i: Pick<Issue, "deadline" | "softDeadline">, today: LocalDate, days = 3) => dueMark([i.deadline, i.softDeadline], today, days);
+/** サブの期限の印（end。ADR-0190） */
+export const subDueMark = (s: Pick<SubIssue, "end">, today: LocalDate, days = 3) => dueMark([s.end], today, days);
 
 /** Pick の候補（ADR-0150, 0203）: Next の issue と、親ごとにまとめたサブと、次の行動のない Project */
 export interface PickCandidates {
@@ -108,7 +173,17 @@ export const byPick = (a: Issue, b: Issue) =>
  * 並びは priority → deadline → 見直しが古い順（サブは親の値）
  */
 export function pickCandidates(index: TaskIndex, today: LocalDate, board: BoardState): PickCandidates {
-	const on = new Set(board.issues);
+	return nextCandidates(index, today, new Set(board.issues));
+}
+
+/**
+ * Next の一覧（ADR-0262）。Pick の候補と同じ条件で、今日のボードに載っているものも含める（チェックボックスで載せ外しする）
+ */
+export function nextList(index: TaskIndex, today: LocalDate): PickCandidates {
+	return nextCandidates(index, today, new Set());
+}
+
+function nextCandidates(index: TaskIndex, today: LocalDate, on: ReadonlySet<string>): PickCandidates {
 	const groups = new Map<string, SubIssue[]>();
 	const withNext = new Set<string>();
 	for (const s of index.data.subIssues) {
@@ -131,6 +206,43 @@ export function pickCandidates(index: TaskIndex, today: LocalDate, board: BoardS
 			.map(([id, subs]) => ({ parent: index.issues.get(id)!, subs: subs.sort((a, b) => a.order - b.order) }))
 			.sort((a, b) => byPick(a.parent, b.parent)),
 	};
+}
+
+/** Next の一覧の行のうち、今日のボードにないものの数（Pick の段階の件数と、リボンの黄のバッジに使う。ADR-0262） */
+export function nextCount(list: PickCandidates, board: BoardState): number {
+	const on = new Set(board.issues);
+	return list.issues.filter((i) => !on.has(i.id)).length + list.groups.reduce((n, g) => n + g.subs.filter((s) => !on.has(s.key)).length, 0);
+}
+
+/** Pick の末尾の「Not next yet」の理由（ADR-0262） */
+export type NotNextReason = "inbox" | "tickler";
+
+export type NotNextRow =
+	| { kind: "issue"; key: string; issue: Issue; reason: NotNextReason; due: LocalDate }
+	| { kind: "sub"; key: string; sub: SubIssue; reason: NotNextReason; due: LocalDate };
+
+/**
+ * 期限が近い（days 日以内）のに Next の一覧に出ないもの（ADR-0262）: Inbox と、Tickler で隠れている open の issue と、そのサブ。
+ * 期限切れか Missed のものは Calendar の段階にあるので出さない。近い期限の順
+ */
+export function notNextYet(index: TaskIndex, today: LocalDate, days = 3): NotNextRow[] {
+	const rows: NotNextRow[] = [];
+	const reasonOf = (i: Issue): NotNextReason | null => {
+		if (index.inbox(i, today)) return "inbox";
+		if (i.status === "open" && i.tickler !== null && i.tickler > today) return "tickler";
+		return null;
+	};
+	const nearest = (dates: (LocalDate | null)[]) => dates.filter((d): d is LocalDate => d !== null).sort()[0]!;
+	for (const i of index.issues.values()) {
+		const reason = reasonOf(i);
+		if (reason === null) continue;
+		if (issueDueMark(i, today, days) === "due-soon" && !(i.scheduled !== null && i.scheduled < today)) rows.push({ kind: "issue", key: i.id, issue: i, reason, due: nearest([i.deadline, i.softDeadline]) });
+		for (const s of index.subs(i.id)) {
+			if (index.sub(s.key) !== s || !isActive(s)) continue;
+			if (subDueMark(s, today, days) === "due-soon" && !(s.scheduled !== null && s.scheduled < today)) rows.push({ kind: "sub", key: s.key, sub: s, reason, due: s.end! });
+		}
+	}
+	return rows.sort((a, b) => a.due.localeCompare(b.due) || a.key.localeCompare(b.key, "en", { numeric: true }));
 }
 
 /** 閉じていないサブに、今日より後に始まる期間があるか（次の行動が計画されている。ADR-0210） */

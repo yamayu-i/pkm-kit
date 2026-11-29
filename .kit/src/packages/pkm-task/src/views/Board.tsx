@@ -361,7 +361,20 @@ export function boardCandidates(index: TaskIndex, date: LocalDate, board: BoardS
 }
 
 /** task board（ADR-0009, 0137）。いちばん上は今日の Calendar の欄（ADR-0255）。status とタイマーで決まる欄、再生 / 停止。末尾の Close board で Closing の画面に移る（ADR-0206） */
-export function Board(props: { ctx: TaskContext; index: TaskIndex; date: LocalDate; board: BoardState; closingDate?: LocalDate; onClosing: () => void }) {
+export function Board(props: {
+	ctx: TaskContext;
+	index: TaskIndex;
+	date: LocalDate;
+	board: BoardState;
+	closingDate?: LocalDate;
+	onClosing: () => void;
+	/** 段取り（Calendar・Pick）に戻る（ADR-0262）。なければボタンを出さない */
+	onPlan?: () => void;
+	/** Calendar の段階に件数がある（Plan に赤い点） */
+	planAlert?: boolean;
+	/** 段取りの段階に件数がある（なければ Plan を押せない） */
+	canPlan?: boolean;
+}) {
 	const { ctx, index, date, board } = props;
 	const now = useNow(30_000);
 	const lanes = boardLanes(index, date, board);
@@ -380,6 +393,17 @@ export function Board(props: { ctx: TaskContext; index: TaskIndex; date: LocalDa
 			<div class="vt-board-head">
 				<h3 class="vt-h">Task board · {formatShortDate(date)}</h3>
 				<span class="vt-spacer" />
+				{props.onPlan && (
+					<button
+						class={`vt-button is-text vt-plan-button${props.planAlert ? " is-alert" : ""}`}
+						disabled={props.canPlan === false}
+						title={props.canPlan === false ? "Nothing to plan" : props.planAlert ? "Overdue or missed items are waiting in Calendar" : "Back to Calendar and Pick"}
+						onClick={props.onPlan}
+					>
+						<Icon name="list-checks" /> Plan
+						{props.planAlert && <span class="vt-step-dot" aria-hidden="true" />}
+					</button>
+				)}
 				<button class="vt-button" onClick={addIssue}>
 					<Icon name="plus" /> Add issue
 				</button>

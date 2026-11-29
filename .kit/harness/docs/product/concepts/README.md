@@ -84,8 +84,8 @@ ADR へのリンク。
 | estimated | estimated（`2h`、`1d` = 24h） | `estimated`（分） | 見積もり |
 | 実績 | issue 画面の実績、routine 画面の total / average | 保存しない（worklog から按分） | 実績工数 |
 | worklog | worklog、再生 / 停止 | `worklog/<端末名>/YYYY-MM.jsonl` | worklog、作業の記録 |
-| task board | Today の段階「Board」、Close board、Closing、Finish closing | `board/<端末名>/YYYY-MM.jsonl`、デイリーノートの `## Task board` 節 | task board、ボード |
-| Today | Today（View の名前。2026-11-08 まで Daily）、段階「Calendar」「Pick」「Board」（2026-11-16 まで「Previous boards」もあった） | — | DailyTaskView、Daily、Today |
+| task board | Today の段取りのあとの画面「Board」、Plan、Close board、Closing、Finish closing | `board/<端末名>/YYYY-MM.jsonl`、デイリーノートの `## Task board` 節 | task board、ボード |
+| Today | Today（View の名前。2026-11-08 まで Daily）、段取りの段階「Calendar」「Pick」（2026-11-29 まで「Board」も段階だった。2026-11-16 まで「Previous boards」もあった）、段取り済み（`plan`） | — | DailyTaskView、Daily、Today |
 | ボードの欄と ★ | Working、Top 3、Up next、Watch、Done、Add to Top 3 | 保存しない（status・タイマーから）。★ と並びは board の jsonl の `star`・`order` | 欄、★、今日の最重要 |
 | label | Labels、label | `issue/labels.json`、`label` | label |
 | デイリーノート | Daily notes、Open today's daily note | `daily/YYYY/MM/YYYY-MM-DD.md`（`type: daily`） | デイリーノート、DailyNote |

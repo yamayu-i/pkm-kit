@@ -1249,7 +1249,7 @@ function missedRoutines(index, today, since = MISSED_ROUTINES_SINCE) {
 // src/core/board.ts
 var BOARD_KEY = "board";
 function emptyBoard() {
-  return { issues: [], stars: [], routines: {}, carried: [], closed: false };
+  return { issues: [], stars: [], routines: {}, carried: [], closed: false, planned: false };
 }
 function record(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
@@ -2099,6 +2099,8 @@ function parseOp(o3) {
       return Array.isArray(o3.tasks) && o3.tasks.every((id) => typeof id === "string" && id) ? { op: "close", tasks: o3.tasks } : null;
     case "reopen":
       return { op: "reopen" };
+    case "plan":
+      return { op: "plan" };
     case "order":
       if ("group" in o3) return IGNORED;
       return Array.isArray(o3.tasks) && o3.tasks.every((id) => typeof id === "string" && id) ? { op: "order", tasks: o3.tasks } : null;
@@ -2175,6 +2177,9 @@ function apply(board, op) {
     case "reopen":
       board.closed = op.op === "close";
       break;
+    case "plan":
+      board.planned = true;
+      break;
     case "order":
       break;
   }
@@ -2186,6 +2191,7 @@ function renameBoardOp(op, rename) {
     case "order":
       return { op: "order", tasks: op.tasks.map(rename) };
     case "reopen":
+    case "plan":
       return op;
     default:
       return { ...op, task: rename(op.task) };
@@ -2316,17 +2322,6 @@ function deadIssues(issues, today) {
   }
   return { deadline: deadline.sort(byDate("deadline")), softDeadline: softDeadline.sort(byDate("softDeadline")) };
 }
-function cautionIssues(issues, today, days = 3) {
-  const within = (d3) => d3 !== null && diffDays(d3, today) >= 0 && diffDays(d3, today) <= days;
-  const deadline = [];
-  const softDeadline = [];
-  for (const i3 of issues) {
-    if (!isActive(i3)) continue;
-    if (within(i3.deadline)) deadline.push(i3);
-    if (within(i3.softDeadline)) softDeadline.push(i3);
-  }
-  return { deadline: deadline.sort(byDate("deadline")), softDeadline: softDeadline.sort(byDate("softDeadline")) };
-}
 function scheduledOn(issues, date, exclude = /* @__PURE__ */ new Set()) {
   return [...issues].filter((i3) => isActive(i3) && i3.scheduled === date && !exclude.has(i3.id)).sort((a3, b2) => a3.id.localeCompare(b2.id, "en", { numeric: true }));
 }
@@ -2342,19 +2337,50 @@ function subDue(index, hit) {
 function deadSubs(index, today) {
   return subDue(index, (d3) => d3 < today);
 }
-function cautionSubs(index, today, days = 3) {
-  return subDue(index, (d3) => diffDays(d3, today) >= 0 && diffDays(d3, today) <= days);
-}
 function currentStep(steps, counts, passed, manual) {
-  const last = steps[steps.length - 1];
-  if (manual !== null && (manual === last || counts[manual] > 0)) return manual;
-  return steps.find((s3) => s3 !== last && counts[s3] > 0 && !passed.has(s3)) ?? last;
+  if (manual !== null && counts[manual] > 0) return manual;
+  return steps.find((s3) => counts[s3] > 0 && !passed.has(s3)) ?? null;
 }
+function todayScreen(steps, counts, passed, manual, state) {
+  if ((state.planned || state.hold) && !state.planning) return "board";
+  return currentStep(steps, counts, passed, manual) ?? "board";
+}
+var REASON_ORDER = ["overdue", "soft-overdue", "missed"];
+function calendarRows(index, today) {
+  const rows = /* @__PURE__ */ new Map();
+  const add = (row, reason, date) => {
+    const r3 = rows.get(row.key) ?? row;
+    if (!r3.reasons.includes(reason)) r3.reasons.push(reason);
+    if (date < r3.since) r3.since = date;
+    rows.set(r3.key, r3);
+  };
+  const issue = (i3) => ({ kind: "issue", key: i3.id, issue: i3, reasons: [], since: "9999-12-31" });
+  const sub = (s3) => ({ kind: "sub", key: s3.key, sub: s3, reasons: [], since: "9999-12-31" });
+  const issues = [...index.issues.values()];
+  const dead = deadIssues(issues, today);
+  for (const i3 of dead.deadline) add(issue(i3), "overdue", i3.deadline);
+  for (const i3 of dead.softDeadline) add(issue(i3), "soft-overdue", i3.softDeadline);
+  for (const i3 of missedIssues(issues, today)) add(issue(i3), "missed", i3.scheduled);
+  for (const s3 of deadSubs(index, today)) add(sub(s3), "overdue", s3.end);
+  for (const s3 of missedSubs(index, today)) add(sub(s3), "missed", s3.scheduled);
+  for (const r3 of rows.values()) r3.reasons.sort((a3, b2) => REASON_ORDER.indexOf(a3) - REASON_ORDER.indexOf(b2));
+  return [...rows.values()].sort((a3, b2) => a3.since.localeCompare(b2.since) || a3.key.localeCompare(b2.key, "en", { numeric: true }));
+}
+function dueMark(dates, today, days = 3) {
+  const set = dates.filter((d3) => d3 !== null);
+  if (set.some((d3) => d3 < today)) return "overdue";
+  if (set.some((d3) => diffDays(d3, today) <= days)) return "due-soon";
+  return null;
+}
+var issueDueMark = (i3, today, days = 3) => dueMark([i3.deadline, i3.softDeadline], today, days);
+var subDueMark = (s3, today, days = 3) => dueMark([s3.end], today, days);
 var priorityRank = (p3) => p3 === null ? PRIORITIES.length : PRIORITIES.indexOf(p3);
 var nullsLast = (a3, b2) => a3 === b2 ? 0 : a3 === null ? 1 : b2 === null ? -1 : a3.localeCompare(b2);
 var byPick = (a3, b2) => priorityRank(a3.priority) - priorityRank(b2.priority) || nullsLast(a3.deadline, b2.deadline) || nullsLast(a3.reviewed ?? "", b2.reviewed ?? "") || a3.id.localeCompare(b2.id, "en", { numeric: true });
-function pickCandidates(index, today, board) {
-  const on = new Set(board.issues);
+function nextList(index, today) {
+  return nextCandidates(index, today, /* @__PURE__ */ new Set());
+}
+function nextCandidates(index, today, on) {
   const groups = /* @__PURE__ */ new Map();
   const withNext = /* @__PURE__ */ new Set();
   for (const s3 of index.data.subIssues) {
@@ -2372,6 +2398,29 @@ function pickCandidates(index, today, board) {
     issues,
     groups: [...groups.entries()].map(([id, subs]) => ({ parent: index.issues.get(id), subs: subs.sort((a3, b2) => a3.order - b2.order) })).sort((a3, b2) => byPick(a3.parent, b2.parent))
   };
+}
+function nextCount(list, board) {
+  const on = new Set(board.issues);
+  return list.issues.filter((i3) => !on.has(i3.id)).length + list.groups.reduce((n2, g2) => n2 + g2.subs.filter((s3) => !on.has(s3.key)).length, 0);
+}
+function notNextYet(index, today, days = 3) {
+  const rows = [];
+  const reasonOf = (i3) => {
+    if (index.inbox(i3, today)) return "inbox";
+    if (i3.status === "open" && i3.tickler !== null && i3.tickler > today) return "tickler";
+    return null;
+  };
+  const nearest = (dates) => dates.filter((d3) => d3 !== null).sort()[0];
+  for (const i3 of index.issues.values()) {
+    const reason = reasonOf(i3);
+    if (reason === null) continue;
+    if (issueDueMark(i3, today, days) === "due-soon" && !(i3.scheduled !== null && i3.scheduled < today)) rows.push({ kind: "issue", key: i3.id, issue: i3, reason, due: nearest([i3.deadline, i3.softDeadline]) });
+    for (const s3 of index.subs(i3.id)) {
+      if (index.sub(s3.key) !== s3 || !isActive(s3)) continue;
+      if (subDueMark(s3, today, days) === "due-soon" && !(s3.scheduled !== null && s3.scheduled < today)) rows.push({ kind: "sub", key: s3.key, sub: s3, reason, due: s3.end });
+    }
+  }
+  return rows.sort((a3, b2) => a3.due.localeCompare(b2.due) || a3.key.localeCompare(b2.key, "en", { numeric: true }));
 }
 function hasFuturePeriod(subs, today) {
   return subs.some((s3) => !isDoneStatus(s3.status) && (s3.start ?? s3.end) !== null && (s3.start ?? s3.end) > today);
@@ -3957,6 +4006,13 @@ function primaryStepFor(status, onBoard, project = "none") {
   if (project === "done" && (status === "open" || status === "in-progress")) return { kind: "status", to: "closed", label: "Close" };
   if (project !== "none" && status === "open") return null;
   return showsPrimaryStep(status, onBoard) ? primaryStep(status) : null;
+}
+function pickLock(s3) {
+  if (!s3.onBoard) return null;
+  if (s3.running) return "Recording now. Stop the timer to take it off today's board";
+  if (s3.status === "in-progress") return "In progress. It stays on today's board";
+  if (s3.worked) return "Worked on today. It stays on today's board";
+  return null;
 }
 
 // src/ui/hooks.ts
@@ -8519,9 +8575,13 @@ function createdIn(created, date, window2) {
 }
 
 // src/obsidian/settings.ts
-var DEFAULT_SETTINGS = { deviceName: "", presets: [], lastOrganizedAt: null, pausedTasks: [], closingGraceHour: DEFAULT_CLOSING_GRACE_HOUR, capacity: { ...DEFAULT_CAPACITY } };
+var DEFAULT_NEXT_STALE_HOURS = 5;
+var DEFAULT_SETTINGS = { deviceName: "", presets: [], lastOrganizedAt: null, lastNextViewedAt: null, nextStaleHours: DEFAULT_NEXT_STALE_HOURS, pausedTasks: [], closingGraceHour: DEFAULT_CLOSING_GRACE_HOUR, capacity: { ...DEFAULT_CAPACITY } };
 function sanitizeGraceHour(v3) {
   return typeof v3 === "number" && Number.isInteger(v3) && v3 >= 0 && v3 <= 6 ? v3 : DEFAULT_CLOSING_GRACE_HOUR;
+}
+function sanitizeStaleHours(v3) {
+  return typeof v3 === "number" && Number.isInteger(v3) && v3 >= 1 && v3 <= 12 ? v3 : DEFAULT_NEXT_STALE_HOURS;
 }
 function sanitizeCapacity(v3) {
   const o3 = typeof v3 === "object" && v3 !== null ? v3 : {};
@@ -8548,6 +8608,13 @@ var TaskSettingTab = class extends import_obsidian18.PluginSettingTab {
       for (let h3 = 0; h3 <= 6; h3++) d3.addOption(String(h3), h3 === 0 ? "\u306A\u3057" : `${h3}:00 \u307E\u3067`);
       d3.setValue(String(this.settings.closingGraceHour)).onChange(async (v3) => {
         this.settings.closingGraceHour = sanitizeGraceHour(Number(v3));
+        await this.save();
+      });
+    });
+    new import_obsidian18.Setting(this.containerEl).setName("Next \u3092\u898B\u3066\u3044\u306A\u3044\u3068\u77E5\u3089\u305B\u308B\u307E\u3067\uFF08\u6642\uFF09").setDesc("Next \u306E\u4E00\u89A7\uFF08Today \u306E Pick \u304B Organize \u306E\u7A7A\u306E\u753B\u9762\uFF09\u3092\u3053\u306E\u6642\u9593\u898B\u3066\u3044\u306A\u3044\u3068\u3001\u30EA\u30DC\u30F3\u306E Open Organize \u306B\u9EC4\u8272\u3044\u70B9\u3092\u51FA\u3057\u307E\u3059").addDropdown((d3) => {
+      for (let h3 = 1; h3 <= 12; h3++) d3.addOption(String(h3), `${h3} \u6642\u9593`);
+      d3.setValue(String(this.settings.nextStaleHours)).onChange(async (v3) => {
+        this.settings.nextStaleHours = sanitizeStaleHours(Number(v3));
         await this.save();
       });
     });
@@ -8608,6 +8675,21 @@ function registerRunningStatusBar(host, store, open) {
   host.register(store.subscribe(render));
   host.registerInterval(window.setInterval(render, REFRESH_MS));
   render();
+}
+
+// src/core/ribbon-badges.ts
+var HOUR = 36e5;
+function organizeBadge(queue, next, lastViewedMs, nowMs, hours) {
+  if (queue > 0) return { count: queue, tone: "error" };
+  if (next > 0 && (lastViewedMs === null || nowMs - lastViewedMs >= hours * HOUR)) return { count: null, tone: "warning" };
+  return null;
+}
+function todayBadge(rows) {
+  return rows > 0 ? { count: rows, tone: "error" } : null;
+}
+function sameBadge(a3, b2) {
+  if (a3 === null || b2 === null || typeof a3 === "number" || typeof b2 === "number") return a3 === b2;
+  return a3.count === b2.count && a3.tone === b2.tone;
 }
 
 // src/obsidian/status-undo.ts
@@ -10254,6 +10336,20 @@ function Board(props) {
         formatShortDate(date)
       ] }),
       /* @__PURE__ */ u3("span", { class: "vt-spacer" }),
+      props.onPlan && /* @__PURE__ */ u3(
+        "button",
+        {
+          class: `vt-button is-text vt-plan-button${props.planAlert ? " is-alert" : ""}`,
+          disabled: props.canPlan === false,
+          title: props.canPlan === false ? "Nothing to plan" : props.planAlert ? "Overdue or missed items are waiting in Calendar" : "Back to Calendar and Pick",
+          onClick: props.onPlan,
+          children: [
+            /* @__PURE__ */ u3(Icon, { name: "list-checks" }),
+            " Plan",
+            props.planAlert && /* @__PURE__ */ u3("span", { class: "vt-step-dot", "aria-hidden": "true" })
+          ]
+        }
+      ),
       /* @__PURE__ */ u3("button", { class: "vt-button", onClick: addIssue, children: [
         /* @__PURE__ */ u3(Icon, { name: "plus" }),
         " Add issue"
@@ -10454,7 +10550,7 @@ function IssueTable(props) {
   };
   return /* @__PURE__ */ u3("div", { class: "vt-table", role: "table", style: { "--vt-cols": String(columns.length) }, children: [
     /* @__PURE__ */ u3("div", { class: "vt-tr vt-thead", role: "row", children: [
-      onSelect && /* @__PURE__ */ u3("input", { type: "checkbox", "aria-label": "Select all", checked: all, onChange: () => onSelect(all ? /* @__PURE__ */ new Set() : new Set(issues.map((i3) => i3.id))) }),
+      onSelect && (props.selectAll === false ? /* @__PURE__ */ u3("span", {}) : /* @__PURE__ */ u3("input", { type: "checkbox", "aria-label": "Select all", checked: all, onChange: () => onSelect(all ? /* @__PURE__ */ new Set() : new Set(issues.map((i3) => i3.id))) })),
       /* @__PURE__ */ u3("span", { class: "vt-th vt-col-main", children: "issue" }),
       /* @__PURE__ */ u3("span", { class: "vt-th vt-col-priority", children: "priority" }),
       /* @__PURE__ */ u3("span", { class: "vt-th vt-col-status", children: "status" }),
@@ -10462,7 +10558,10 @@ function IssueTable(props) {
       /* @__PURE__ */ u3("span", { class: "vt-th vt-col-menu" })
     ] }),
     issues.map((issue) => /* @__PURE__ */ u3("div", { class: `vt-tr${selected?.has(issue.id) ? " is-selected" : ""}`, role: "row", children: [
-      onSelect && /* @__PURE__ */ u3("input", { type: "checkbox", checked: selected?.has(issue.id) ?? false, onChange: () => toggle2(issue.id), "aria-label": `Select ${issue.id}` }),
+      onSelect && (() => {
+        const lock = props.locked?.(issue) ?? null;
+        return /* @__PURE__ */ u3("input", { type: "checkbox", checked: selected?.has(issue.id) ?? false, disabled: lock !== null, title: lock ?? void 0, onChange: () => toggle2(issue.id), "aria-label": `Select ${issue.id}` });
+      })(),
       /* @__PURE__ */ u3("span", { class: "vt-col-main", ...linkProps((e3) => void ctx.openPath(issue.path, import_obsidian26.Keymap.isModEvent(e3) !== false)), children: [
         props.lead?.(issue),
         /* @__PURE__ */ u3(IdBadge, { issue }),
@@ -10483,11 +10582,142 @@ function ActionBar(props) {
   ] });
 }
 
+// src/views/NextList.tsx
+var MARK_LABEL = { overdue: "Overdue", "due-soon": "Due soon" };
+function DueMarkChip(props) {
+  if (props.mark === null) return null;
+  return /* @__PURE__ */ u3("span", { class: `vt-chip-mini vt-mark is-${props.mark}`, children: MARK_LABEL[props.mark] });
+}
+function useNextViewed(ctx, root) {
+  h2(() => {
+    const mark = () => {
+      if (!root.current || root.current.offsetParent === null || !document.hasFocus()) return;
+      ctx.settings.lastNextViewedAt = (/* @__PURE__ */ new Date()).toISOString();
+      void ctx.saveSettings();
+    };
+    mark();
+    const id = window.setInterval(mark, 6e4);
+    return () => window.clearInterval(id);
+  }, []);
+}
+function NextList(props) {
+  const { ctx, today, list } = props;
+  const index = ctx.store.index;
+  const root = A2(null);
+  useNextViewed(ctx, root);
+  const on = new Set(props.board.issues);
+  const worked = workedMinutes(index, today);
+  const running = new Set(index.running().map(workKey));
+  const lock = (key, status) => pickLock({ onBoard: on.has(key), status, worked: (worked.get(key) ?? 0) > 0, running: running.has(key) });
+  const selected = new Set(list.issues.filter((i3) => on.has(i3.id)).map((i3) => i3.id));
+  const onSelect = (next) => {
+    for (const i3 of list.issues) {
+      if (next.has(i3.id) && !selected.has(i3.id)) void addToBoard(ctx, today, [i3.id]);
+      else if (!next.has(i3.id) && selected.has(i3.id) && lock(i3.id, i3.status) === null) void removeFromBoard(ctx, today, i3.id);
+    }
+  };
+  const toggleSub = (s3) => isOnBoard(index, today, s3.key) ? removeFromBoard(ctx, today, s3.key) : addSubToBoard(ctx, today, s3);
+  const subCount = list.groups.reduce((n2, g2) => n2 + g2.subs.length, 0);
+  if (list.issues.length === 0 && subCount === 0 && list.stalled.length === 0) return /* @__PURE__ */ u3("div", { class: "vt-empty", ref: root, children: "No next actions" });
+  return /* @__PURE__ */ u3("div", { class: "vt-next-list", ref: root, children: [
+    list.issues.length > 0 && /* @__PURE__ */ u3("section", { class: "vt-card", children: [
+      /* @__PURE__ */ u3("div", { class: "vt-section-head", children: [
+        /* @__PURE__ */ u3("span", { class: "vt-field-label", children: "Next actions" }),
+        /* @__PURE__ */ u3("span", { class: "vt-count", children: list.issues.length }),
+        /* @__PURE__ */ u3("span", { class: "vt-spacer" }),
+        /* @__PURE__ */ u3("span", { class: "vt-muted", children: "Check to put on today's board" })
+      ] }),
+      /* @__PURE__ */ u3(
+        IssueTable,
+        {
+          ctx,
+          issues: list.issues,
+          selected,
+          onSelect,
+          selectAll: false,
+          locked: (i3) => lock(i3.id, i3.status),
+          lead: (i3) => /* @__PURE__ */ u3(DueMarkChip, { mark: issueDueMark(i3, today) }),
+          columns: ["labels", "estimated", "deadline", "reviewed"]
+        }
+      )
+    ] }),
+    subCount > 0 && /* @__PURE__ */ u3("section", { class: "vt-card", children: [
+      /* @__PURE__ */ u3("div", { class: "vt-section-head", children: [
+        /* @__PURE__ */ u3("span", { class: "vt-field-label", children: "Sub-issues" }),
+        /* @__PURE__ */ u3("span", { class: "vt-count", children: subCount })
+      ] }),
+      /* @__PURE__ */ u3("div", { class: "vt-routine-rows vt-sub-rows", children: list.groups.map((g2) => /* @__PURE__ */ u3("div", { class: "vt-lane-run", children: [
+        /* @__PURE__ */ u3("div", { class: "vt-next-parent", children: [
+          /* @__PURE__ */ u3(ParentHead, { ctx, parentId: g2.parent.id }),
+          /* @__PURE__ */ u3(DueMarkChip, { mark: issueDueMark(g2.parent, today) })
+        ] }),
+        g2.subs.map((s3) => {
+          const reason = lock(s3.key, s3.status);
+          return /* @__PURE__ */ u3("label", { class: "vt-routine-row vt-next-sub", title: reason ?? void 0, children: [
+            /* @__PURE__ */ u3("input", { type: "checkbox", checked: on.has(s3.key), disabled: reason !== null, onChange: () => void toggleSub(s3), "aria-label": `Put ${s3.summary} on today's board` }),
+            /* @__PURE__ */ u3("span", { class: "vt-cell-summary", title: `${s3.parent} \u203A ${s3.summary}`, children: s3.summary }),
+            /* @__PURE__ */ u3(DueMarkChip, { mark: subDueMark(s3, today) })
+          ] }, s3.key);
+        })
+      ] }, g2.parent.id)) })
+    ] }),
+    list.stalled.length > 0 && /* @__PURE__ */ u3(StalledSection, { ctx, stalled: list.stalled })
+  ] });
+}
+function StalledSection(props) {
+  const { ctx } = props;
+  return /* @__PURE__ */ u3("section", { class: "vt-card", children: [
+    /* @__PURE__ */ u3("div", { class: "vt-section-head", children: [
+      /* @__PURE__ */ u3("span", { class: "vt-field-label", children: "Projects without a next action" }),
+      /* @__PURE__ */ u3("span", { class: "vt-count", children: props.stalled.length })
+    ] }),
+    /* @__PURE__ */ u3("div", { class: "vt-routine-rows", children: props.stalled.map((p3) => {
+      const done = allSubsDone(ctx.store.index.subs(p3.id));
+      return /* @__PURE__ */ u3("div", { class: "vt-routine-row", children: [
+        /* @__PURE__ */ u3("span", { class: "vt-cell-summary", title: `${p3.id} ${p3.summary}`, children: p3.summary }),
+        /* @__PURE__ */ u3("span", { class: "vt-muted", children: done ? "All sub-issues are done" : "No sub-issue to do today" }),
+        /* @__PURE__ */ u3("span", { class: "vt-spacer" }),
+        done && /* @__PURE__ */ u3("button", { class: "vt-button", onClick: () => void closeIssues(ctx, [p3]), children: "Close" }),
+        /* @__PURE__ */ u3("button", { class: "vt-button is-text", onClick: () => void ctx.openPath(p3.path), children: "Open" })
+      ] }, p3.id);
+    }) })
+  ] });
+}
+var REASON_LABEL = { inbox: "Inbox", tickler: "Tickler" };
+function NotNextSection(props) {
+  const { ctx, today } = props;
+  if (props.rows.length === 0) return null;
+  const toNext = (issue) => {
+    if (!issue) return;
+    void ctx.writer.update(issue.path, { ...nextPatch(issue), reviewed: today }).catch((e3) => ctx.report("Next \u306B\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F", e3));
+  };
+  return /* @__PURE__ */ u3("section", { class: "vt-card vt-not-next", "aria-label": "Not next yet", children: [
+    /* @__PURE__ */ u3("div", { class: "vt-section-head", children: [
+      /* @__PURE__ */ u3("span", { class: "vt-field-label", children: "Not next yet" }),
+      /* @__PURE__ */ u3("span", { class: "vt-count", children: props.rows.length }),
+      /* @__PURE__ */ u3("span", { class: "vt-spacer" }),
+      /* @__PURE__ */ u3("span", { class: "vt-muted", children: "Due soon, but in Inbox or hidden by Tickler" })
+    ] }),
+    /* @__PURE__ */ u3("div", { class: "vt-routine-rows", children: props.rows.map((r3) => {
+      const issue = r3.kind === "issue" ? r3.issue : ctx.store.index.issues.get(r3.sub.parent);
+      const summary = r3.kind === "issue" ? r3.issue.summary : r3.sub.summary;
+      return /* @__PURE__ */ u3("div", { class: "vt-routine-row", children: [
+        /* @__PURE__ */ u3("span", { class: "vt-chip-mini", children: REASON_LABEL[r3.reason] }),
+        r3.kind === "sub" && /* @__PURE__ */ u3("span", { class: "vt-badge vt-id", children: r3.sub.parent }),
+        /* @__PURE__ */ u3("span", { class: "vt-cell-summary", title: summary, children: summary }),
+        /* @__PURE__ */ u3("span", { class: "vt-chip-mini vt-mark is-due-soon", children: formatShortDate(r3.due) }),
+        /* @__PURE__ */ u3("span", { class: "vt-spacer" }),
+        /* @__PURE__ */ u3("button", { class: "vt-button", onClick: () => toNext(issue), title: r3.kind === "sub" ? "Make the parent issue a next action" : "Make it a next action", children: "To Next" }),
+        issue && /* @__PURE__ */ u3("button", { class: "vt-button is-text", onClick: () => void ctx.openPath(issue.path), children: "Open" })
+      ] }, r3.key);
+    }) })
+  ] });
+}
+
 // src/views/DailyView.tsx
 var STEPS = [
   { key: "calendar", label: "Calendar", icon: "calendar" },
-  { key: "pick", label: "Pick", icon: "list-todo" },
-  { key: "board", label: "Board", icon: "layout-dashboard" }
+  { key: "pick", label: "Pick", icon: "list-todo" }
 ];
 function SubLines(props) {
   const { ctx, subs } = props;
@@ -10511,121 +10741,93 @@ function SubLines(props) {
     })
   ] }, run.parent)) });
 }
-function DueSection(props) {
-  const { ctx, target, issues } = props;
-  const [selected, setSelected] = d2(/* @__PURE__ */ new Set());
-  const sel = issues.filter((i3) => selected.has(i3.id));
-  const done = () => setSelected(/* @__PURE__ */ new Set());
-  const today = localToday();
-  return /* @__PURE__ */ u3("section", { class: "vt-card", children: [
-    /* @__PURE__ */ u3("div", { class: "vt-section-head", children: [
-      /* @__PURE__ */ u3("span", { class: "vt-field-label", children: props.title }),
-      /* @__PURE__ */ u3("span", { class: "vt-count", children: issues.length })
-    ] }),
-    /* @__PURE__ */ u3(IssueTable, { ctx, issues, selected, onSelect: setSelected, columns: ["status-detail", "soft_deadline", "deadline"], empty: props.empty }),
-    issues.length > 0 && /* @__PURE__ */ u3(
-      ActionBar,
-      {
-        count: sel.length,
-        actions: [
-          { label: "Add to today's board", icon: "calendar-check", tone: "primary", run: () => void addToBoard(ctx, today, sel.map((i3) => i3.id)).then(done) },
-          { label: target === "deadline" ? "Change Deadline" : "Change Soft Deadline", icon: "flag", run: () => void rescheduleIssues(ctx, sel, target).then(done) },
-          { label: "Tickler", icon: "alarm-clock", disabled: !canApplyAll(sel.map((i3) => i3.status), "tickler"), run: () => void ticklerIssues(ctx, sel).then(done) },
-          // 守れない期限は結び直す: 日を変える・保留する（Someday）・やめる（Cancel。ADR-0189）
-          { label: "Someday", icon: "cloud", disabled: !canApplyAll(sel.map((i3) => i3.status), "someday"), run: () => void somedayIssues(ctx, sel).then(done) },
-          { label: "Cancel", icon: "x", disabled: !canApplyAll(sel.map((i3) => i3.status), "canceled"), run: () => void cancelIssues(ctx, sel).then(done) }
-        ]
-      }
-    )
-  ] });
-}
-function SubDueSection(props) {
-  const { ctx } = props;
-  const today = localToday();
-  return /* @__PURE__ */ u3("section", { class: "vt-card", children: [
-    /* @__PURE__ */ u3("div", { class: "vt-section-head", children: [
-      /* @__PURE__ */ u3("span", { class: "vt-field-label", children: "end" }),
-      /* @__PURE__ */ u3("span", { class: "vt-count", children: props.subs.length })
-    ] }),
-    /* @__PURE__ */ u3(
-      SubLines,
-      {
-        ctx,
-        subs: props.subs,
-        note: (s3) => s3.end ? formatShortDate(s3.end) : null,
-        actions: (s3) => [{ label: "Add to today's board", primary: true, run: () => void addSubToBoard(ctx, today, s3) }]
-      }
-    )
-  ] });
+var REASON_LABEL2 = { overdue: "Overdue", "soft-overdue": "Soft overdue", missed: "Missed" };
+function ReasonChips(props) {
+  return /* @__PURE__ */ u3(S, { children: props.reasons.map((r3) => /* @__PURE__ */ u3("span", { class: `vt-chip-mini vt-mark is-${r3 === "missed" ? "missed" : "overdue"}`, children: REASON_LABEL2[r3] }, r3)) });
 }
 function CalendarStep(props) {
   const { ctx } = props;
-  const total = (l3, s3) => l3.deadline.length + l3.softDeadline.length + s3.length;
-  if (total(props.dead, props.deadSub) + total(props.caution, props.cautionSub) + props.missed.length + props.missedSub.length + props.missedRoutines.length === 0) {
-    return /* @__PURE__ */ u3("div", { class: "vt-empty", children: "Nothing overdue, due soon, or missed" });
-  }
+  const issueRows = props.rows.filter((r3) => r3.kind === "issue");
+  const subRows = props.rows.filter((r3) => r3.kind === "sub");
+  if (props.rows.length + props.missedRoutines.length === 0) return /* @__PURE__ */ u3("div", { class: "vt-empty", children: "Nothing overdue or missed" });
   return /* @__PURE__ */ u3(S, { children: [
-    total(props.dead, props.deadSub) > 0 && /* @__PURE__ */ u3(S, { children: [
-      /* @__PURE__ */ u3("h3", { class: "vt-h", children: "Overdue" }),
-      /* @__PURE__ */ u3(DueSection, { ctx, target: "deadline", title: "deadline", issues: props.dead.deadline, empty: "Nothing is overdue" }),
-      /* @__PURE__ */ u3(DueSection, { ctx, target: "soft_deadline", title: "soft_deadline", issues: props.dead.softDeadline, empty: "Nothing is overdue" }),
-      props.deadSub.length > 0 && /* @__PURE__ */ u3(SubDueSection, { ctx, subs: props.deadSub })
-    ] }),
-    total(props.caution, props.cautionSub) > 0 && /* @__PURE__ */ u3(S, { children: [
-      /* @__PURE__ */ u3("h3", { class: "vt-h", children: "Due soon" }),
-      /* @__PURE__ */ u3(DueSection, { ctx, target: "deadline", title: "deadline", issues: props.caution.deadline, empty: "No deadlines in the next 3 days" }),
-      /* @__PURE__ */ u3(DueSection, { ctx, target: "soft_deadline", title: "soft_deadline", issues: props.caution.softDeadline, empty: "No deadlines in the next 3 days" }),
-      props.cautionSub.length > 0 && /* @__PURE__ */ u3(SubDueSection, { ctx, subs: props.cautionSub })
-    ] }),
-    props.missed.length + props.missedSub.length + props.missedRoutines.length > 0 && /* @__PURE__ */ u3("h3", { class: "vt-h", children: "Missed" }),
-    props.missed.length + props.missedSub.length > 0 && /* @__PURE__ */ u3(MissedSection, { ctx, issues: props.missed, subs: props.missedSub }),
+    issueRows.length > 0 && /* @__PURE__ */ u3(CalendarIssues, { ctx, rows: issueRows }),
+    subRows.length > 0 && /* @__PURE__ */ u3(CalendarSubs, { ctx, rows: subRows }),
     props.missedRoutines.length > 0 && /* @__PURE__ */ u3(MissedRoutinesSection, { ctx, missed: props.missedRoutines })
   ] });
 }
-function MissedSection(props) {
-  const { ctx, issues } = props;
+function CalendarIssues(props) {
+  const { ctx, rows } = props;
   const [selected, setSelected] = d2(/* @__PURE__ */ new Set());
-  const sel = issues.filter((i3) => selected.has(i3.id));
+  const sel = rows.filter((r3) => selected.has(r3.key));
+  const issues = sel.map((r3) => r3.issue);
   const done = () => setSelected(/* @__PURE__ */ new Set());
   const today = localToday();
-  return /* @__PURE__ */ u3(S, { children: /* @__PURE__ */ u3("section", { class: "vt-card", children: [
+  const reasons = new Map(rows.map((r3) => [r3.key, r3.reasons]));
+  const any = (reason) => rows.some((r3) => r3.reasons.includes(reason));
+  const all = (reason) => sel.length > 0 && sel.every((r3) => r3.reasons.includes(reason));
+  const actions = [{ label: "Add to today's board", icon: "calendar-check", tone: "primary", run: () => void addToBoard(ctx, today, issues.map((i3) => i3.id)).then(done) }];
+  if (any("overdue")) actions.push({ label: "Change Deadline", icon: "flag", disabled: !all("overdue"), run: () => void rescheduleIssues(ctx, issues, "deadline").then(done) });
+  if (any("soft-overdue")) actions.push({ label: "Change Soft Deadline", icon: "flag", disabled: !all("soft-overdue"), run: () => void rescheduleIssues(ctx, issues, "soft_deadline").then(done) });
+  if (any("missed")) {
+    actions.push({ label: "Move date", icon: "calendar-clock", disabled: !all("missed"), run: () => void rescheduleIssues(ctx, issues, "scheduled").then(done) });
+    actions.push({ label: "Back to Next", icon: "list-todo", disabled: !all("missed"), run: () => void backToNextIssues(ctx, issues).then(done) });
+    actions.push({ label: "Close", icon: "check", disabled: !all("missed") || !canApplyAll(issues.map((i3) => i3.status), "closed"), run: () => void closeIssues(ctx, issues).then(done) });
+  }
+  actions.push(
+    { label: "Tickler", icon: "alarm-clock", disabled: !canApplyAll(issues.map((i3) => i3.status), "tickler"), run: () => void ticklerIssues(ctx, issues).then(done) },
+    { label: "Someday", icon: "cloud", disabled: !canApplyAll(issues.map((i3) => i3.status), "someday"), run: () => void somedayIssues(ctx, issues).then(done) },
+    { label: "Cancel", icon: "x", disabled: !canApplyAll(issues.map((i3) => i3.status), "canceled"), run: () => void cancelIssues(ctx, issues).then(done) }
+  );
+  return /* @__PURE__ */ u3("section", { class: "vt-card", children: [
     /* @__PURE__ */ u3("div", { class: "vt-section-head", children: [
-      /* @__PURE__ */ u3("span", { class: "vt-field-label", children: "Calendar" }),
-      /* @__PURE__ */ u3("span", { class: "vt-count", children: issues.length + props.subs.length })
+      /* @__PURE__ */ u3("span", { class: "vt-field-label", children: "Issues" }),
+      /* @__PURE__ */ u3("span", { class: "vt-count", children: rows.length })
     ] }),
-    /* @__PURE__ */ u3(IssueTable, { ctx, issues, selected, onSelect: setSelected, columns: ["calendar", "deadline", "estimated"], empty: "" }),
-    issues.length > 0 && /* @__PURE__ */ u3(
-      ActionBar,
+    /* @__PURE__ */ u3(
+      IssueTable,
       {
-        count: sel.length,
-        actions: [
-          { label: "Add to today's board", icon: "calendar-check", tone: "primary", run: () => void addToBoard(ctx, today, sel.map((i3) => i3.id)).then(done) },
-          { label: "Move date", icon: "calendar-clock", run: () => void rescheduleIssues(ctx, sel, "scheduled").then(done) },
-          { label: "Back to Next", icon: "list-todo", run: () => void backToNextIssues(ctx, sel).then(done) },
-          { label: "Close", icon: "check", disabled: !canApplyAll(sel.map((i3) => i3.status), "closed"), run: () => void closeIssues(ctx, sel).then(done) },
-          { label: "Cancel", icon: "x", disabled: !canApplyAll(sel.map((i3) => i3.status), "canceled"), run: () => void cancelIssues(ctx, sel).then(done) }
-        ]
+        ctx,
+        issues: rows.map((r3) => r3.issue),
+        selected,
+        onSelect: setSelected,
+        lead: (i3) => /* @__PURE__ */ u3(ReasonChips, { reasons: reasons.get(i3.id) ?? [] }),
+        columns: ["calendar", "soft_deadline", "deadline"]
       }
     ),
+    /* @__PURE__ */ u3(ActionBar, { count: sel.length, actions })
+  ] });
+}
+function CalendarSubs(props) {
+  const { ctx } = props;
+  const today = localToday();
+  const reasons = new Map(props.rows.map((r3) => [r3.key, r3.reasons]));
+  return /* @__PURE__ */ u3("section", { class: "vt-card", children: [
+    /* @__PURE__ */ u3("div", { class: "vt-section-head", children: [
+      /* @__PURE__ */ u3("span", { class: "vt-field-label", children: "Sub-issues" }),
+      /* @__PURE__ */ u3("span", { class: "vt-count", children: props.rows.length })
+    ] }),
     /* @__PURE__ */ u3(
       SubLines,
       {
         ctx,
-        subs: props.subs,
-        note: (s3) => s3.scheduled ? formatShortDate(s3.scheduled) : null,
+        subs: props.rows.map((r3) => r3.sub),
+        note: (s3) => (reasons.get(s3.key) ?? []).map((r3) => r3 === "missed" ? `Missed ${formatShortDate(s3.scheduled)}` : `Overdue ${formatShortDate(s3.end)}`).join(" \xB7 "),
         actions: (s3) => [
           { label: "Add to today's board", primary: true, run: () => void addSubToBoard(ctx, today, s3) },
-          {
-            label: "Move date",
-            run: () => void askDate(ctx, "Move date (must be done on this day)", today).then((d3) => {
-              if (d3) void ctx.writer.updateSub(s3.key, { scheduled: d3 }).catch((e3) => ctx.report("\u65E5\u4ED8\u3092\u5909\u3048\u3089\u308C\u307E\u305B\u3093\u3067\u3057\u305F", e3));
-            })
-          },
-          { label: "Back to Next", run: () => void ctx.writer.updateSub(s3.key, { scheduled: null }).catch((e3) => ctx.report("Next \u306B\u623B\u305B\u307E\u305B\u3093\u3067\u3057\u305F", e3)) }
+          ...(reasons.get(s3.key) ?? []).includes("missed") ? [
+            {
+              label: "Move date",
+              run: () => void askDate(ctx, "Move date (must be done on this day)", today).then((d3) => {
+                if (d3) void ctx.writer.updateSub(s3.key, { scheduled: d3 }).catch((e3) => ctx.report("\u65E5\u4ED8\u3092\u5909\u3048\u3089\u308C\u307E\u305B\u3093\u3067\u3057\u305F", e3));
+              })
+            },
+            { label: "Back to Next", run: () => void ctx.writer.updateSub(s3.key, { scheduled: null }).catch((e3) => ctx.report("Next \u306B\u623B\u305B\u307E\u305B\u3093\u3067\u3057\u305F", e3)) }
+          ] : []
         ]
       }
     )
-  ] }) });
+  ] });
 }
 function MissedRoutinesSection(props) {
   const { ctx } = props;
@@ -10645,56 +10847,10 @@ function MissedRoutinesSection(props) {
   ] });
 }
 function PickStep(props) {
-  const { ctx, issues } = props;
-  const [selected, setSelected] = d2(/* @__PURE__ */ new Set());
-  const sel = issues.filter((i3) => selected.has(i3.id));
-  const done = () => setSelected(/* @__PURE__ */ new Set());
-  const today = localToday();
-  if (issues.length === 0 && props.groups.length === 0 && props.stalled.length === 0) return /* @__PURE__ */ u3("div", { class: "vt-empty", children: "No next actions to pick" });
+  const { ctx, today } = props;
   return /* @__PURE__ */ u3(S, { children: [
-    issues.length > 0 && /* @__PURE__ */ u3("section", { class: "vt-card", children: [
-      /* @__PURE__ */ u3("div", { class: "vt-section-head", children: [
-        /* @__PURE__ */ u3("span", { class: "vt-field-label", children: "Next actions" }),
-        /* @__PURE__ */ u3("span", { class: "vt-count", children: issues.length })
-      ] }),
-      /* @__PURE__ */ u3(IssueTable, { ctx, issues, selected, onSelect: setSelected, columns: ["labels", "estimated", "deadline", "reviewed"] }),
-      /* @__PURE__ */ u3(
-        ActionBar,
-        {
-          count: sel.length,
-          actions: [
-            { label: "Add to board", icon: "calendar-check", tone: "primary", run: () => void addToBoard(ctx, today, sel.map((i3) => i3.id)).then(done) },
-            { label: "Tickler", icon: "alarm-clock", disabled: !canApplyAll(sel.map((i3) => i3.status), "tickler"), run: () => void ticklerIssues(ctx, sel).then(done) },
-            { label: "Someday", icon: "cloud", disabled: !canApplyAll(sel.map((i3) => i3.status), "someday"), run: () => void somedayIssues(ctx, sel).then(done) },
-            { label: "Cancel", icon: "x", disabled: !canApplyAll(sel.map((i3) => i3.status), "canceled"), run: () => void cancelIssues(ctx, sel).then(done) }
-          ]
-        }
-      )
-    ] }),
-    props.groups.length > 0 && /* @__PURE__ */ u3("section", { class: "vt-card", children: [
-      /* @__PURE__ */ u3("div", { class: "vt-section-head", children: [
-        /* @__PURE__ */ u3("span", { class: "vt-field-label", children: "Sub-issues" }),
-        /* @__PURE__ */ u3("span", { class: "vt-count", children: props.groups.reduce((n2, g2) => n2 + g2.subs.length, 0) })
-      ] }),
-      /* @__PURE__ */ u3(SubLines, { ctx, subs: props.groups.flatMap((g2) => g2.subs), actions: (s3) => [{ label: "Add to board", primary: true, run: () => void addSubToBoard(ctx, today, s3) }] })
-    ] }),
-    props.stalled.length > 0 && // Next のサブが 1 つもない Project（ADR-0203）。Pick の段階から消えないように出し、issue 画面で期間を決めるかサブを足す
-    /* @__PURE__ */ u3("section", { class: "vt-card", children: [
-      /* @__PURE__ */ u3("div", { class: "vt-section-head", children: [
-        /* @__PURE__ */ u3("span", { class: "vt-field-label", children: "Projects without a next action" }),
-        /* @__PURE__ */ u3("span", { class: "vt-count", children: props.stalled.length })
-      ] }),
-      /* @__PURE__ */ u3("div", { class: "vt-routine-rows", children: props.stalled.map((p3) => {
-        const done2 = allSubsDone(ctx.store.index.subs(p3.id));
-        return /* @__PURE__ */ u3("div", { class: "vt-routine-row", children: [
-          /* @__PURE__ */ u3("span", { class: "vt-cell-summary", title: `${p3.id} ${p3.summary}`, children: p3.summary }),
-          /* @__PURE__ */ u3("span", { class: "vt-muted", children: done2 ? "All sub-issues are done" : "No sub-issue to do today" }),
-          /* @__PURE__ */ u3("span", { class: "vt-spacer" }),
-          done2 && /* @__PURE__ */ u3("button", { class: "vt-button", onClick: () => void closeIssues(ctx, [p3]), children: "Close" }),
-          /* @__PURE__ */ u3("button", { class: "vt-button is-text", onClick: () => void ctx.openPath(p3.path), children: "Open" })
-        ] }, p3.id);
-      }) })
-    ] })
+    /* @__PURE__ */ u3(NextList, { ctx, today, board: props.board, list: props.list }),
+    /* @__PURE__ */ u3(NotNextSection, { ctx, today, rows: props.notNext })
   ] });
 }
 function DailyView(props) {
@@ -10703,35 +10859,38 @@ function DailyView(props) {
   const now = useNow(6e4);
   const today = localToday(new Date(now));
   const index = ctx.store.index;
-  const issues = [...index.issues.values()];
-  const dead = deadIssues(issues, today);
-  const deadSub = deadSubs(index, today);
-  const caution = cautionIssues(issues, today);
-  const cautionSub = cautionSubs(index, today);
-  const missed = missedIssues(issues, today);
-  const missedSub = missedSubs(index, today);
+  const rows = calendarRows(index, today);
   const missedRoutine = missedRoutines(index, today);
   const todayBoard = index.board(today)?.board ?? emptyBoard();
-  const pick = pickCandidates(index, today, todayBoard);
+  const list = nextList(index, today);
+  const notNext = notNextYet(index, today);
   const toAdd = index.toAutoAdd(today);
-  const todayLeft = unfinished(index, today, todayBoard);
-  const lists = (l3, s3) => l3.deadline.length + l3.softDeadline.length + s3.length;
   const counts = {
-    calendar: lists(dead, deadSub) + lists(caution, cautionSub) + missed.length + missedSub.length + missedRoutine.length,
-    pick: pick.issues.length + pick.groups.reduce((n2, g2) => n2 + g2.subs.length, 0) + pick.stalled.length,
-    board: unfinishedCount(todayLeft)
+    calendar: rows.length + missedRoutine.length,
+    pick: nextCount(list, todayBoard) + list.stalled.length + notNext.length
   };
   const [passed, setPassed] = d2(/* @__PURE__ */ new Set());
   const [manual, setManual] = d2(null);
+  const [planning, setPlanning] = d2(false);
   const [closingDate, setClosingDate] = d2(null);
   const grace = ctx.settings.closingGraceHour;
   const target = closingTarget(index, new Date(now), grace);
-  const step = currentStep(
+  const hold = inGrace(new Date(now), grace);
+  const screen = todayScreen(
     STEPS.map((s3) => s3.key),
     counts,
     passed,
-    manual
+    manual,
+    { planned: todayBoard.planned, hold, planning }
   );
+  const planning_ = A2(/* @__PURE__ */ new Set());
+  h2(() => {
+    if (screen !== "board") return;
+    if (planning) setPlanning(false);
+    if (todayBoard.planned || hold && !planning || planning_.current.has(today)) return;
+    planning_.current.add(today);
+    void ctx.writer.appendBoardOps(today, ctx.settings.deviceName, [{ op: "plan" }]).catch((e3) => ctx.report("\u6BB5\u53D6\u308A\u3092\u8A18\u9332\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F", e3)).finally(() => planning_.current.delete(today));
+  });
   const adding = A2(/* @__PURE__ */ new Set());
   h2(() => {
     const ids = toAdd.filter((id) => !adding.current.has(`${today}/${id}`));
@@ -10751,10 +10910,6 @@ function DailyView(props) {
       void ctx.writer.closeBoard(b2.date, ctx.settings.deviceName).catch((e3) => ctx.report("\u524D\u56DE\u306E\u30DC\u30FC\u30C9\u3092\u7DE0\u3081\u3089\u308C\u307E\u305B\u3093\u3067\u3057\u305F", e3)).finally(() => closing.current.delete(b2.date));
     }
   });
-  const next = () => {
-    setPassed(/* @__PURE__ */ new Set([...passed, step]));
-    setManual(null);
-  };
   if (closingDate !== null) {
     return /* @__PURE__ */ u3("div", { class: "vt-page", children: [
       /* @__PURE__ */ u3("header", { class: "vt-page-head", children: /* @__PURE__ */ u3("h2", { class: "vt-page-title", children: [
@@ -10768,6 +10923,27 @@ function DailyView(props) {
     setClosingDate(target);
     void beginClosing(ctx, target);
   };
+  const plan = () => {
+    setPassed(/* @__PURE__ */ new Set());
+    setManual(null);
+    setPlanning(true);
+  };
+  if (screen === "board") {
+    return /* @__PURE__ */ u3("div", { class: "vt-page", children: [
+      /* @__PURE__ */ u3("header", { class: "vt-page-head", children: /* @__PURE__ */ u3("h2", { class: "vt-page-title", children: [
+        "Today \xB7 ",
+        formatShortDate(today)
+      ] }) }),
+      /* @__PURE__ */ u3(Board, { ctx, index, date: today, board: todayBoard, closingDate: target, onClosing: startClosing, onPlan: plan, planAlert: counts.calendar > 0, canPlan: counts.calendar + counts.pick > 0 })
+    ] });
+  }
+  const step = screen;
+  const last = step === STEPS[STEPS.length - 1].key || STEPS.slice(STEPS.findIndex((s3) => s3.key === step) + 1).every((s3) => counts[s3.key] === 0 || passed.has(s3.key));
+  const next = () => {
+    setPassed(/* @__PURE__ */ new Set([...passed, step]));
+    setManual(null);
+  };
+  const backToBoard = todayBoard.planned || hold;
   return /* @__PURE__ */ u3("div", { class: "vt-page", children: [
     /* @__PURE__ */ u3("header", { class: "vt-page-head", children: /* @__PURE__ */ u3("h2", { class: "vt-page-title", children: [
       "Today \xB7 ",
@@ -10791,15 +10967,20 @@ function DailyView(props) {
         }
       )
     ] }, s3.key)) }),
-    step === "calendar" && /* @__PURE__ */ u3(CalendarStep, { ctx, dead, deadSub, caution, cautionSub, missed, missedSub, missedRoutines: missedRoutine }),
-    step === "pick" && /* @__PURE__ */ u3(PickStep, { ctx, issues: pick.issues, groups: pick.groups, stalled: pick.stalled }),
-    step === "board" && /* @__PURE__ */ u3(Board, { ctx, index, date: today, board: todayBoard, closingDate: target, onClosing: startClosing }),
-    step !== "board" && /* @__PURE__ */ u3("div", { class: "vt-page-foot", children: [
-      /* @__PURE__ */ u3("span", {}),
-      /* @__PURE__ */ u3("button", { class: "vt-button is-primary", onClick: next, children: [
+    step === "calendar" && /* @__PURE__ */ u3(CalendarStep, { ctx, rows, missedRoutines: missedRoutine }),
+    step === "pick" && /* @__PURE__ */ u3(PickStep, { ctx, today, board: todayBoard, list, notNext }),
+    /* @__PURE__ */ u3("div", { class: "vt-page-foot", children: [
+      backToBoard ? /* @__PURE__ */ u3("button", { class: "vt-button is-text", onClick: () => setPlanning(false), children: [
+        /* @__PURE__ */ u3(Icon, { name: "arrow-left" }),
+        " Board"
+      ] }) : /* @__PURE__ */ u3("span", {}),
+      /* @__PURE__ */ u3("button", { class: "vt-button is-primary", onClick: next, children: last ? /* @__PURE__ */ u3(S, { children: [
+        "Done ",
+        /* @__PURE__ */ u3(Icon, { name: "check" })
+      ] }) : /* @__PURE__ */ u3(S, { children: [
         "Next ",
         /* @__PURE__ */ u3(Icon, { name: "arrow-right" })
-      ] })
+      ] }) })
     ] })
   ] });
 }
@@ -11412,15 +11593,16 @@ function OrganizeView(props) {
   const issue = queue[0];
   const hasSubs = issue !== void 0 && ctx.store.index.subs(issue.id).length > 0;
   const excerpt = useExcerpt(ctx, issue);
-  const apply2 = async (patch, label) => {
+  const apply2 = async (patch, label, board = false) => {
     if (!issue) return;
     const full = { ...patch, reviewed: today };
     const prev = snapshot(issue, full);
     try {
       await ctx.writer.update(issue.path, full);
+      if (board) await ctx.writer.appendBoardOps(today, ctx.settings.deviceName, [{ op: "add", task: issue.id }]);
       ctx.settings.lastOrganizedAt = (/* @__PURE__ */ new Date()).toISOString();
       void ctx.saveSettings();
-      setUndo({ path: issue.path, id: issue.id, prev, label });
+      setUndo({ path: issue.path, id: issue.id, prev, label, boarded: board });
       setHandled(/* @__PURE__ */ new Set([...handled, issue.id]));
       setCount(count + 1);
     } catch (e3) {
@@ -11431,6 +11613,7 @@ function OrganizeView(props) {
     if (!undo) return;
     try {
       await ctx.writer.update(undo.path, undo.prev);
+      if (undo.boarded) await ctx.writer.appendBoardOps(today, ctx.settings.deviceName, [{ op: "remove", task: undo.id }]);
       const next2 = new Set(handled);
       next2.delete(undo.id);
       setHandled(next2);
@@ -11462,6 +11645,7 @@ function OrganizeView(props) {
     });
   };
   const next = () => void apply2(issue ? nextPatch(issue) : {}, "Next");
+  const nextToday = () => void apply2(issue ? nextPatch(issue) : {}, "Next + Today", true);
   const cancel = () => void apply2(cancelPatch(), "Cancel");
   const close = () => void apply2(closePatch(), "Closed");
   h2(() => {
@@ -11591,14 +11775,17 @@ function OrganizeView(props) {
         },
         issue.id
       )
-    ] }) : /* @__PURE__ */ u3("div", { class: "vt-empty vt-organize-done", children: [
-      /* @__PURE__ */ u3(Icon, { name: "party-popper" }),
-      /* @__PURE__ */ u3("div", { children: [
-        "Nothing to organize",
-        count > 0 ? ` (organized ${count})` : ""
-      ] })
+    ] }) : /* @__PURE__ */ u3(S, { children: [
+      /* @__PURE__ */ u3("div", { class: "vt-empty vt-organize-done", children: [
+        /* @__PURE__ */ u3(Icon, { name: "party-popper" }),
+        /* @__PURE__ */ u3("div", { children: [
+          "Nothing to organize",
+          count > 0 ? ` (organized ${count})` : ""
+        ] })
+      ] }),
+      /* @__PURE__ */ u3(NextList, { ctx, today, board: ctx.store.index.board(today)?.board ?? emptyBoard(), list: nextList(ctx.store.index, today) })
     ] }),
-    /* @__PURE__ */ u3("div", { class: "vt-organize-actions", children: [
+    issue && /* @__PURE__ */ u3("div", { class: "vt-organize-actions", children: [
       /* @__PURE__ */ u3("button", { class: "vt-round is-someday", disabled: !issue, onClick: someday, title: "To Someday (\u2190)", children: [
         /* @__PURE__ */ u3(Icon, { name: "cloud" }),
         /* @__PURE__ */ u3("span", { children: "Someday" })
@@ -11628,6 +11815,19 @@ function OrganizeView(props) {
           ]
         }
       ),
+      /* @__PURE__ */ u3(
+        "button",
+        {
+          class: "vt-round",
+          disabled: !issue || hasSubs,
+          onClick: nextToday,
+          title: hasSubs ? "Next + Today: not for an issue with sub-issues. Pick its sub-issues instead" : "Next action, and put it on today's board",
+          children: [
+            /* @__PURE__ */ u3(Icon, { name: "calendar-check" }),
+            /* @__PURE__ */ u3("span", { children: "Next + Today" })
+          ]
+        }
+      ),
       /* @__PURE__ */ u3("button", { class: "vt-round is-schedule", disabled: !issue, onClick: next, title: "Next action, no date (\u2192)", children: [
         /* @__PURE__ */ u3(Icon, { name: "list-todo" }),
         /* @__PURE__ */ u3("span", { children: "Next" })
@@ -11641,7 +11841,7 @@ function OrganizeView(props) {
         ": ",
         undo.label,
         ")"
-      ] }) : /* @__PURE__ */ u3("span", { class: "vt-muted", children: "\u2190 Someday / \u2192 Next / \u2191 Tickler / \u2193 Cancel (swipe or arrow keys)" }),
+      ] }) : issue ? /* @__PURE__ */ u3("span", { class: "vt-muted", children: "\u2190 Someday / \u2192 Next / \u2191 Tickler / \u2193 Cancel (swipe or arrow keys)" }) : /* @__PURE__ */ u3("span", {}),
       issue && /* @__PURE__ */ u3("button", { class: "vt-button is-text", onClick: () => void ctx.openPath(issue.path, true), children: [
         /* @__PURE__ */ u3(Icon, { name: "external-link" }),
         " Open"
@@ -11916,12 +12116,12 @@ function SomedayView(props) {
 }
 
 // src/core/tasks-now.ts
-var HOUR = 36e5;
-var DAY = 24 * HOUR;
+var HOUR2 = 36e5;
+var DAY = 24 * HOUR2;
 var ORGANIZED_ALERT_MS = DAY;
-var PAUSED_ALERT_MS = 12 * HOUR;
-var FOCUS_OK_MS = HOUR;
-var FOCUS_CAUTION_MS = 2 * HOUR;
+var PAUSED_ALERT_MS = 12 * HOUR2;
+var FOCUS_OK_MS = HOUR2;
+var FOCUS_CAUTION_MS = 2 * HOUR2;
 function localMidnightMs(date) {
   const [y3, m3, d3] = date.split("-").map(Number);
   return new Date(y3, m3 - 1, d3).getTime();
@@ -12138,6 +12338,9 @@ function TasksNowDialog(props) {
 
 // src/main.ts
 var TASKS_NOW_COMMAND = "pkm-task:open-tasks-now";
+var ORGANIZE_COMMAND = "pkm-task:open-organize";
+var TODAY_COMMAND = "pkm-task:open-daily";
+var BADGE_COMMANDS = [TASKS_NOW_COMMAND, ORGANIZE_COMMAND, TODAY_COMMAND];
 var BADGE_CHANGED_EVENT = "pkm-ribbon:badge-changed";
 var VIEWS = [
   { type: "pkm-task-daily", title: "Today", icon: "sun", component: DailyView },
@@ -12178,7 +12381,11 @@ var PkmTaskPlugin = class extends import_obsidian33.Plugin {
       writer,
       undo,
       settings: this.taskSettings,
-      saveSettings: () => this.saveData(this.taskSettings),
+      // Next を見た時刻が変わると Open Organize のバッジが変わるので、保存のたびに確かめる（ADR-0262）
+      saveSettings: async () => {
+        await this.saveData(this.taskSettings);
+        refreshBadges();
+      },
       // 一覧の View は左の固定ペインに、そこから開くノートは右のノートペインに出す（ADR-0033）
       openPath: async (path, newTab = false) => {
         const file = this.app.vault.getFileByPath(path);
@@ -12201,15 +12408,17 @@ var PkmTaskPlugin = class extends import_obsidian33.Plugin {
       modal.open();
     };
     this.addCommand({ id: "open-tasks-now", name: "Open Tasks Now", icon: "timer", callback: openTasksNow });
-    let lastBadge = null;
-    this.register(
-      store.subscribe(() => {
-        const count = this.getRibbonBadge(TASKS_NOW_COMMAND);
-        if (count === lastBadge) return;
-        lastBadge = count;
-        this.app.workspace.trigger(BADGE_CHANGED_EVENT, TASKS_NOW_COMMAND);
-      })
-    );
+    const lastBadges = /* @__PURE__ */ new Map();
+    const refreshBadges = () => {
+      for (const command of BADGE_COMMANDS) {
+        const badge = this.getRibbonBadge(command);
+        if (lastBadges.has(command) && sameBadge(lastBadges.get(command), badge)) continue;
+        lastBadges.set(command, badge);
+        this.app.workspace.trigger(BADGE_CHANGED_EVENT, command);
+      }
+    };
+    this.register(store.subscribe(refreshBadges));
+    this.registerInterval(window.setInterval(refreshBadges, 6e4));
     registerRunningStatusBar(this, store, { path: (path) => void ctx.openPath(path), now: openTasksNow });
     this.addSettingTab(new TaskSettingTab(this.app, this, this.taskSettings, () => this.saveData(this.taskSettings)));
     this.app.workspace.onLayoutReady(() => {
@@ -12217,11 +12426,28 @@ var PkmTaskPlugin = class extends import_obsidian33.Plugin {
       closeRemovedSidebar(this.app.workspace);
     });
   }
-  /** pkm-ribbon が尋ねるバッジの数（ADR-0070 の 6）。Tasks Now は、記録中のタスクの数（なければ null） */
+  /**
+   * pkm-ribbon が尋ねるバッジ（ADR-0070 の 6、ADR-0262）。Tasks Now は記録中のタスクの数、
+   * Open Organize は整理するカードの数（赤）か Next を見ていない印（黄の点）、Open Today は期限切れと Missed の行の数（赤）。なければ null
+   */
   getRibbonBadge(command) {
-    if (command !== TASKS_NOW_COMMAND || !this.store) return null;
-    const n2 = new Set(this.store.index.running().map(workKey)).size;
-    return n2 > 0 ? n2 : null;
+    const store = this.store;
+    if (!store) return null;
+    const index = store.index;
+    if (command === TASKS_NOW_COMMAND) {
+      const n2 = new Set(index.running().map(workKey)).size;
+      return n2 > 0 ? n2 : null;
+    }
+    const now = /* @__PURE__ */ new Date();
+    const today = localToday(now);
+    if (command === TODAY_COMMAND) return todayBadge(calendarRows(index, today).length);
+    if (command === ORGANIZE_COMMAND) {
+      const queue = organizeQueue(index.issues.values(), today, (id) => index.planned(id)).length;
+      const next = nextCount(nextList(index, today), index.board(today)?.board ?? emptyBoard());
+      const viewed = this.taskSettings.lastNextViewedAt ? Date.parse(this.taskSettings.lastNextViewedAt) : Number.NaN;
+      return organizeBadge(queue, next, Number.isNaN(viewed) ? null : viewed, now.getTime(), this.taskSettings.nextStaleHours);
+    }
+    return null;
   }
   onunload() {
     this.store?.unload();
@@ -12233,6 +12459,7 @@ var PkmTaskPlugin = class extends import_obsidian33.Plugin {
     delete this.taskSettings.subOpen;
     this.taskSettings.closingGraceHour = sanitizeGraceHour(saved.closingGraceHour);
     this.taskSettings.capacity = sanitizeCapacity(saved.capacity);
+    this.taskSettings.nextStaleHours = sanitizeStaleHours(saved.nextStaleHours);
     if (!this.taskSettings.deviceName) {
       const git = this.app.plugins?.plugins?.["pkm-git"];
       const name = git?.data?.deviceName;

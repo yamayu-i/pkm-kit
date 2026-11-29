@@ -65,11 +65,14 @@ describe("MCP サーバーと検査付き操作", () => {
 		const read = () =>
 			callMcpTool(ctx, "get_board", { date }) as {
 				closed: boolean;
+				planned: boolean;
 				lanes: Record<"calendar" | "working" | "top" | "routine" | "next" | "watch" | "done", Card[]>;
 				unfinished: { issues: { id: string }[]; routines: { id: string }[] };
 			};
 		let board = read();
 		expect(board.closed).toBe(false);
+		// 段取りの記録（plan）がなければ段取り済みでない（ADR-0262）
+		expect(board.planned).toBe(false);
 		expect(Object.fromEntries(Object.entries(board.lanes).map(([k, v]) => [k, v.map((c) => c.key)]))).toEqual({ calendar: [], working: [], top: ["i-2"], routine: ["r-1"], next: [], watch: ["i-1"], done: [] });
 		expect(board.lanes.watch[0]).toMatchObject({ key: "i-1", status: "waiting", starred: false });
 		expect(board.lanes.top[0]).toMatchObject({ key: "i-2", kind: "issue", status: "open", starred: true });

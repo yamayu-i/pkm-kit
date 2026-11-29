@@ -78,7 +78,7 @@ describe("board", () => {
 	it("既存の frontmatter を読む。壊れた値は捨てる", () => {
 		const b = parseBoard({ issues: ["i-1", "i-1", 3], groups: { "i-1": "午前", "r-1": 5 }, routines: { "r-1": "closed", "r-2": "done" }, closed: true });
 		// 以前の groups は読まない（ADR-0137）
-		expect(b).toEqual({ issues: ["i-1"], stars: [], routines: { "r-1": "closed" }, carried: [], closed: true });
+		expect(b).toEqual({ issues: ["i-1"], stars: [], routines: { "r-1": "closed" }, carried: [], closed: true, planned: false });
 		expect(dailyNotePath("2026-10-31")).toBe("daily/2026/10/2026-10-31.md");
 	});
 

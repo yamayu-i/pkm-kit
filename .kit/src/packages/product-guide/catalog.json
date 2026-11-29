@@ -6,7 +6,7 @@
         "provider": "task",
         "screen": "daily",
         "label": "一日の計画を始める",
-        "detail": "期限と今日の予定を確認し、Calendar → Pick → Board の段階を進めます。"
+        "detail": "期限切れを決め直し（Calendar）、Next から今日やるものを選んで（Pick）、Board に移ります。段取りは 1 日 1 回です。"
       },
       {
         "provider": "task",

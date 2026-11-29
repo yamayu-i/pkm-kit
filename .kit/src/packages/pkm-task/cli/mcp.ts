@@ -149,7 +149,7 @@ const TOOLS: McpToolDef[] = [
 	{
 		name: "get_board",
 		description:
-			"指定日（既定は今日）のタスクボードの状態を取得する。lanes は欄ごとのカード（working: タイマーが動いているもの、top: ★今日の最重要（4 件まで）、routine: routine すべて（issue と混ぜない。★ は付けられない。missed: carry の積み残しは carriedFrom に起点の日を持ち、先に並ぶ。今日の日付で set_routine_result すると片付く。ADR-0234）、next: 次にやる順、watch: waiting / delegated の issue とサブすべて（ボードに載っているかによらない。並びは Pick と同じ。ADR-0184）、done: 片付いたもの）で、それぞれ画面の順。カードの key は issue の ID・サブの合成キー（i-N#xxxxxx）・routine の ID",
+			"指定日（既定は今日）のタスクボードの状態を取得する。planned はその日の段取り（Today の Calendar → Pick）を済ませたか（ADR-0262）。lanes は欄ごとのカード（working: タイマーが動いているもの、top: ★今日の最重要（4 件まで）、routine: routine すべて（issue と混ぜない。★ は付けられない。missed: carry の積み残しは carriedFrom に起点の日を持ち、先に並ぶ。今日の日付で set_routine_result すると片付く。ADR-0234）、next: 次にやる順、watch: waiting / delegated の issue とサブすべて（ボードに載っているかによらない。並びは Pick と同じ。ADR-0184）、done: 片付いたもの）で、それぞれ画面の順。カードの key は issue の ID・サブの合成キー（i-N#xxxxxx）・routine の ID",
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -619,6 +619,8 @@ function callTaskTool(
 			return {
 				date,
 				closed: board.closed,
+				// Today の朝の段取り（Calendar → Pick）を済ませたか（ADR-0262）
+				planned: board.planned,
 				lanes: Object.fromEntries(LANES.map((l) => [l, lanes[l].map(card)])),
 				unfinished: unfinished(index, date, board, today),
 				carried: board.carried,

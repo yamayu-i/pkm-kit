@@ -80,7 +80,7 @@ describe("Add issue の候補（ADR-0137）", () => {
 
 	it("検索では作る候補を常に最後に出す", () => {
 		const { index } = setup([]);
-		const items = boardCandidates(index, DATE, index.board(DATE)?.board ?? { issues: [], stars: [], routines: {}, carried: [], closed: false });
+		const items = boardCandidates(index, DATE, index.board(DATE)?.board ?? { issues: [], stars: [], routines: {}, carried: [], closed: false, planned: false });
 		const hits = boardSuggestions(items, "実装", (q) => (text) => (text.includes(q) ? { score: 1 } : null));
 		expect(hits.map((h) => (h.kind === "create" ? `+${h.summary}` : boardChoiceText(h)))).toEqual(["i-1 › 実装", "+実装"]);
 	});

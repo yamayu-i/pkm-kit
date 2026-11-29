@@ -1,5 +1,5 @@
 import { Notice, Plugin, type Events } from "obsidian";
-import { BADGE_CHANGED_EVENT, BUTTONS, badgeText, pluginIdOf, type RibbonButton } from "./core/buttons";
+import { BADGE_CHANGED_EVENT, BUTTONS, badgeOf, pluginIdOf, type BadgeView, type RibbonButton } from "./core/buttons";
 
 /**
  * 自作プラグインのリボンのボタンを、表（core/buttons.ts）の順に登録する（ADR-0029、ADR-0070 の 5・6）。
@@ -11,9 +11,9 @@ interface Commands {
 	executeCommandById(id: string): boolean;
 }
 
-/** バッジの数を持つプラグイン（ADR-0070 の 6） */
+/** バッジの数を持つプラグイン（ADR-0070 の 6）。色付きのバッジは `{ count, tone }`（ADR-0262） */
 interface BadgeSource {
-	getRibbonBadge?(command: string): number | null;
+	getRibbonBadge?(command: string): unknown;
 }
 
 /** Obsidian の公開の型にはないが、有効なプラグインを ID で引くのに使う */
@@ -43,7 +43,7 @@ export default class PkmRibbonPlugin extends Plugin {
 			} catch (e) {
 				console.error(`pkm-ribbon: ${command} のバッジの数を読めませんでした`, e);
 			}
-			setBadge(icon.el, icon.button.title, badgeText(count));
+			setBadge(icon.el, icon.button.title, badgeOf(count));
 		};
 		const refreshAll = () => {
 			for (const command of icons.keys()) refresh(command);
@@ -56,10 +56,10 @@ export default class PkmRibbonPlugin extends Plugin {
 	}
 }
 
-/** ボタンの中にバッジの要素を出す・消す。読み上げ用に、ボタンの名前にも件数を足す */
-function setBadge(el: HTMLElement, title: string, text: string | null): void {
+/** ボタンの中にバッジの要素を出す・消す。読み上げ用に、ボタンの名前にも件数か状態を足す */
+function setBadge(el: HTMLElement, title: string, view: BadgeView | null): void {
 	let badge = el.querySelector<HTMLElement>(`.${BADGE_CLASS}`);
-	if (text === null) {
+	if (view === null) {
 		badge?.remove();
 		el.removeClass?.("vt-ribbon-badge-host");
 		el.setAttribute("aria-label", title);
@@ -67,11 +67,15 @@ function setBadge(el: HTMLElement, title: string, text: string | null): void {
 	}
 	if (!badge) {
 		badge = document.createElement("span");
-		badge.className = BADGE_CLASS;
 		badge.setAttribute("aria-hidden", "true");
 		el.appendChild(badge);
 	}
+	// 色（is-error / is-warning）と点（is-dot）はクラスで付ける。querySelector は BADGE_CLASS だけの要素を探すので、色は別の属性に置く
+	badge.className = BADGE_CLASS;
+	badge.setAttribute("data-tone", view.tone ?? "");
+	badge.setAttribute("data-dot", view.text === null ? "true" : "");
 	el.addClass?.("vt-ribbon-badge-host");
-	badge.textContent = text;
-	el.setAttribute("aria-label", `${title} (${text})`);
+	badge.textContent = view.text ?? "";
+	const state = view.text ?? (view.tone === "warning" ? "needs attention" : "attention");
+	el.setAttribute("aria-label", `${title} (${state})`);
 }

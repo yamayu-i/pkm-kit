@@ -14,7 +14,7 @@ Organize の「Tickler」（↑。既定は明日）、Today の Pick・Calendar
 
 ## 使い方の筋道
 
-日付の前は、Inbox・Next・Today の Pick・Organize のどこにも出ない（期限は Tickler があっても Today に出る）。日付が来ると Inbox に戻り、Organize で整理し直す。ただし計画済み（閉じていないサブに期間がある）の Project は、日付が来ると Next Action になる（整理し直さない）。Project の Tickler は、閉じていないサブの期間の始まりのいちばん早い日以前だけで、期間がすでに始まっていれば付けられない。Tickler が先の Project のサブには、Tickler の日以降に始まる期間だけを入れられる（ADR-0210）。整理の操作（Next・Calendar・Someday・Cancel・Already done）は `tickler` を消す。
+日付の前は、Inbox・Next・Today の Pick・Organize のどこにも出ない（期限は Tickler があっても Today に出る。期限切れは Calendar の段階に、期限が近いものは Pick の末尾の「Not next yet」に。ADR-0262）。日付が来ると Inbox に戻り、Organize で整理し直す。ただし計画済み（閉じていないサブに期間がある）の Project は、日付が来ると Next Action になる（整理し直さない）。Project の Tickler は、閉じていないサブの期間の始まりのいちばん早い日以前だけで、期間がすでに始まっていれば付けられない。Tickler が先の Project のサブには、Tickler の日以降に始まる期間だけを入れられる（ADR-0210）。整理の操作（Next・Calendar・Someday・Cancel・Already done）は `tickler` を消す。
 
 ## 根拠
 

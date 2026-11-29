@@ -32,3 +32,32 @@
 	line-height: 1;
 	pointer-events: none;
 }
+
+/* 色付きのバッジ（ADR-0262）。赤 = 整理するもの・期限切れがある、黄 = Next をしばらく見ていない（点だけ） */
+.vt-ribbon-badge[data-tone="error"] {
+	background: var(--vt-red-container);
+	color: var(--vt-on-red-container);
+}
+
+.vt-ribbon-badge[data-tone="warning"] {
+	background: var(--vt-amber-container);
+	color: var(--vt-on-amber-container);
+}
+
+.vt-ribbon-badge[data-dot="true"] {
+	top: 2px;
+	right: 2px;
+	min-width: 8px;
+	width: 8px;
+	height: 8px;
+	padding: 0;
+	box-shadow: 0 0 0 2px var(--vt-surface);
+}
+
+.vt-ribbon-badge[data-dot="true"][data-tone="warning"] {
+	background: var(--vt-amber);
+}
+
+.vt-ribbon-badge[data-dot="true"][data-tone="error"] {
+	background: var(--vt-red);
+}

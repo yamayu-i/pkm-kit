@@ -20,12 +20,14 @@ export interface BoardState {
 	carried: string[];
 	/** 締めたか */
 	closed: boolean;
+	/** その日の段取り（Today の Calendar → Pick）を済ませたか（ADR-0262） */
+	planned: boolean;
 }
 
 export const BOARD_KEY = "board";
 
 export function emptyBoard(): BoardState {
-	return { issues: [], stars: [], routines: {}, carried: [], closed: false };
+	return { issues: [], stars: [], routines: {}, carried: [], closed: false, planned: false };
 }
 
 function record(value: unknown): Record<string, unknown> {

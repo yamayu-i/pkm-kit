@@ -10,11 +10,11 @@ issue が、間に合わせなければならない日（deadline）と、でき
 
 ## 操作
 
-issue 画面で編集する。Today の Calendar の段階の Overdue・Due soon の表で Change Deadline / Change Soft Deadline。
+issue 画面で編集する。Today の Calendar の段階の期限切れの行で Change Deadline / Change Soft Deadline。
 
 ## 使い方の筋道
 
-3 日前から色が薄い黄色 → 黄色 → オレンジ → 赤（当日）と変わり、過ぎると赤い枠が残る。Today では、過ぎたものが「期限切れ」、3 日以内のものが「期限が近い」に出る。
+3 日前から色が薄い黄色 → 黄色 → オレンジ → 赤（当日）と変わり、過ぎると赤い枠が残る。Today では、過ぎたものが Calendar の段階に（Overdue・Soft overdue の印）、3 日以内のものが Pick の行の印（Due soon）か、Next でなければ Pick の末尾の「Not next yet」に出る。
 
 ## 根拠
 
