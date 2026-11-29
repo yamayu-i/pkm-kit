@@ -25,6 +25,27 @@ __export(main_exports, {
 module.exports = __toCommonJS(main_exports);
 var import_obsidian19 = require("obsidian");
 
+// ../shared/src/identifier.ts
+var TASK_TYPES = /* @__PURE__ */ new Set(["issue", "routine", "member", "preset"]);
+function identifierFor(path, frontmatter) {
+  const type = frontmatter?.type;
+  const id = frontmatter?.id;
+  if (typeof type === "string" && TASK_TYPES.has(type) && typeof id === "string" && id.trim() !== "") return id.trim();
+  return path;
+}
+async function copyIdentifier(identifier, clipboard, notify) {
+  try {
+    if (!clipboard) throw new Error("\u3053\u306E\u74B0\u5883\u3067\u306F\u30AF\u30EA\u30C3\u30D7\u30DC\u30FC\u30C9\u3092\u4F7F\u3048\u307E\u305B\u3093");
+    await clipboard.writeText(identifier);
+    notify(`${identifier} \u3092\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F`);
+    return true;
+  } catch (e3) {
+    notify(`\u30B3\u30D4\u30FC\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${e3 instanceof Error ? e3.message : String(e3)}`);
+    return false;
+  }
+}
+var COPY_IDENTIFIER_LABEL = "Copy identifier";
+
 // ../shared/src/list-pane.ts
 var LIST_VIEW_PREFIXES = ["pkm-task-", "pkm-template-", "pkm-updates-", "pkm-slide-"];
 var NOT_LIST_VIEWS = /* @__PURE__ */ new Set(["pkm-task-sidebar", "pkm-slide-notes"]);
@@ -2200,6 +2221,21 @@ function EditInput(props) {
     error !== null && /* @__PURE__ */ u3("span", { class: "vt-tpl-edit-error", children: error })
   ] });
 }
+function CopyIdentifierButton({ path }) {
+  const identifier = identifierFor(path, null);
+  const label = `${COPY_IDENTIFIER_LABEL} (${identifier})`;
+  return /* @__PURE__ */ u3(
+    "button",
+    {
+      type: "button",
+      class: "vt-tpl-icon-button vt-tpl-copy-id",
+      "aria-label": label,
+      title: label,
+      onClick: () => void copyIdentifier(identifier, navigator.clipboard, (m3) => new import_obsidian5.Notice(m3)),
+      children: /* @__PURE__ */ u3(Icon, { name: "copy" })
+    }
+  );
+}
 function NoteHeader({ app, model, path }) {
   const [editing, setEditing] = d2(null);
   const save = async (field, value) => {
@@ -2215,7 +2251,8 @@ function NoteHeader({ app, model, path }) {
     /* @__PURE__ */ u3("div", { class: "vt-tpl-note-header-top", children: [
       titleEdit && editing === "title" ? /* @__PURE__ */ u3(EditInput, { edit: titleEdit, save, close }) : /* @__PURE__ */ u3("div", { class: "vt-tpl-note-title-row", children: [
         /* @__PURE__ */ u3("div", { class: "vt-tpl-note-title", children: model.title }),
-        titleEdit && /* @__PURE__ */ u3(EditButton, { field: "title", onClick: () => setEditing("title") })
+        titleEdit && /* @__PURE__ */ u3(EditButton, { field: "title", onClick: () => setEditing("title") }),
+        path !== null && /* @__PURE__ */ u3(CopyIdentifierButton, { path })
       ] }),
       model.weekday !== null && /* @__PURE__ */ u3("ol", { class: "vt-tpl-week", "aria-label": "Weekdays", children: WEEKDAYS2.map((w3, i3) => /* @__PURE__ */ u3("li", { class: i3 === model.weekday ? "vt-tpl-week-day is-current" : "vt-tpl-week-day", "aria-current": i3 === model.weekday ? "date" : void 0, children: w3 }, w3)) })
     ] }),
@@ -3894,6 +3931,20 @@ var PkmTemplatePlugin = class extends import_obsidian19.Plugin {
       name: "Open shortcuts",
       icon: "layout-grid",
       callback: () => void this.manager.openShortcuts().catch((err) => this.report("\u30B7\u30E7\u30FC\u30C8\u30AB\u30C3\u30C8\u306E\u30CE\u30FC\u30C8\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F", err))
+    });
+    this.addCommand({
+      id: "copy-identifier",
+      name: "Copy identifier of current note",
+      icon: "copy",
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file || file.extension !== "md") return false;
+        if (!checking) {
+          const identifier = identifierFor(file.path, this.app.metadataCache.getFileCache(file)?.frontmatter);
+          void copyIdentifier(identifier, navigator.clipboard, (m3) => new import_obsidian19.Notice(m3));
+        }
+        return true;
+      }
     });
     for (const spec of LIST_VIEWS) {
       this.registerView(spec.type, preactViewCreator(spec, this.app));

@@ -158,6 +158,20 @@
 	color: var(--vt-on-surface-variant);
 	font-size: var(--vt-type-label-small-size);
 	font-variant-numeric: tabular-nums;
+	align-items: center;
+}
+
+/* 識別子をコピーするボタン（ADR-0264）。メタの行の高さを変えないように小さくし、文字と同じ弱い色にする */
+.vt-meta .vt-copy-id {
+	width: 20px;
+	height: 20px;
+	margin-block: -4px;
+	color: inherit;
+}
+
+.vt-meta .vt-copy-id .vt-icon svg {
+	width: 16px;
+	height: 16px;
 }
 
 .vt-title {

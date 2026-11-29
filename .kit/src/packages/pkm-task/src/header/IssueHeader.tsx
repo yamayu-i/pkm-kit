@@ -17,6 +17,7 @@ import { GtdListBadge, IdBadge, LabelBadge, PriorityBadge, ProjectBadge, StatusB
 import { DateForm, DayCell, WorklogForm } from "../ui/forms";
 import { EstimateField } from "../ui/EstimateField";
 import { Icon } from "../ui/Icon";
+import { CopyIdentifierButton } from "../ui/CopyIdentifierButton";
 import type { WorklogEntry } from "../core/worklog";
 import { useNow, useStoreVersion } from "../ui/hooks";
 import { SubIssues } from "./SubIssues";
@@ -35,6 +36,17 @@ export function formatDateTime(value: string | number | null): string {
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** 右上の created・updated の行。右端に識別子をコピーするボタンを置く（ADR-0264） */
+export function HeaderMeta(props: { created: string | number | null; updated: string | number | null; identifier: string }) {
+	return (
+		<div class="vt-meta">
+			<span>created {formatDateTime(props.created)}</span>
+			<span>updated {formatDateTime(props.updated)}</span>
+			<CopyIdentifierButton identifier={props.identifier} />
+		</div>
+	);
+}
+
 /** issue 画面のヘッダー（ADR-0012）。ページの一番上に差し込む（ADR-0077） */
 export function IssueHeader(props: { ctx: TaskContext; path: string }) {
 	const { ctx, path } = props;
@@ -49,10 +61,7 @@ export function IssueHeader(props: { ctx: TaskContext; path: string }) {
 		void ctx.writer.update(target, fields).catch((e) => ctx.report("保存できませんでした", e));
 	return (
 		<div class="vt-issue">
-			<div class="vt-meta">
-				<span>created {formatDateTime(issue.created)}</span>
-				<span>updated {formatDateTime(ctx.store.mtime(path))}</span>
-			</div>
+			<HeaderMeta created={issue.created} updated={ctx.store.mtime(path)} identifier={issue.id} />
 			<SummaryField badge={<IdBadge issue={issue} />} summary={issue.summary} save={save} />
 			<section class="vt-card">
 				<div class="vt-row vt-halves">

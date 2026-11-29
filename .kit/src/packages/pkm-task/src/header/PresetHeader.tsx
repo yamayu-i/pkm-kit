@@ -7,7 +7,7 @@ import { RowTools, move } from "../ui/EditRow";
 import { Icon } from "../ui/Icon";
 import { SizeChips } from "../ui/SizeChips";
 import { useStoreVersion } from "../ui/hooks";
-import { SummaryField, formatDateTime } from "./IssueHeader";
+import { SummaryField, HeaderMeta } from "./IssueHeader";
 
 /**
  * preset 画面のヘッダー（ADR-0186）。issue と同じく、ページの一番上に差し込む（ADR-0077）。
@@ -23,10 +23,7 @@ export function PresetHeader(props: { ctx: TaskContext; path: string }) {
 	const save: Save = (fields) => void ctx.writer.update(path, fields).catch((e) => ctx.report("保存できませんでした", e));
 	return (
 		<div class="vt-issue vt-preset">
-			<div class="vt-meta">
-				<span>created {formatDateTime(preset.created)}</span>
-				<span>updated {formatDateTime(ctx.store.mtime(path))}</span>
-			</div>
+			<HeaderMeta created={preset.created} updated={ctx.store.mtime(path)} identifier={preset.id} />
 			<SummaryField badge={<span class="vt-badge vt-id">{preset.id}</span>} summary={preset.name} field="name" save={save} />
 			<PresetSubs preset={preset} save={save} />
 			<div class="vt-banner vt-preset-hint">

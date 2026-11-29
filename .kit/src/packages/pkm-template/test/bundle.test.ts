@@ -231,6 +231,8 @@ describe.skipIf(!existsSync(bundlePath))("ビルド済み main.js", () => {
 			"open-todays-daily",
 			// ショートカットノート（ADR-0260）
 			"open-shortcuts",
+			// 識別子のコピー（ADR-0264）
+			"copy-identifier",
 			"open-daily-list",
 			"open-note-list",
 			"open-source-list",

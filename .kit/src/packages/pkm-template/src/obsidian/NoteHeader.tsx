@@ -1,5 +1,6 @@
-import { Platform, type App } from "obsidian";
+import { Notice, Platform, type App } from "obsidian";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { COPY_IDENTIFIER_LABEL, copyIdentifier, identifierFor } from "../../../shared/src/identifier.ts";
 import { openInNotePane } from "../../../shared/src/list-pane.ts";
 import { parseEdit, type EditField, type HeaderEdit } from "../core/note-edit";
 import type { HeaderModel, HeaderValue } from "../core/note-header";
@@ -122,6 +123,24 @@ function EditInput(props: { edit: HeaderEdit; save: (field: EditField, value: st
 	);
 }
 
+/** AI に渡せる識別子(Vault ルートからのパス)をコピーするボタン(ADR-0264)。タイトルの行の末尾に置く */
+function CopyIdentifierButton({ path }: { path: string }) {
+	// このヘッダーはタスク管理のデータには出ない(hasNoteHeader)ので、識別子はいつもパスになる
+	const identifier = identifierFor(path, null);
+	const label = `${COPY_IDENTIFIER_LABEL} (${identifier})`;
+	return (
+		<button
+			type="button"
+			class="vt-tpl-icon-button vt-tpl-copy-id"
+			aria-label={label}
+			title={label}
+			onClick={() => void copyIdentifier(identifier, navigator.clipboard, (m) => new Notice(m))}
+		>
+			<Icon name="copy" />
+		</button>
+	);
+}
+
 /** ノートのヘッダー(ADR-0026)。note・source・wiki のページは、表示している項目をその場で直せる(ADR-0238)。daily は右に日曜始まりの 7 枠を出す */
 export function NoteHeader({ app, model, path }: { app: App; model: HeaderModel; path: string | null }) {
 	// 同時に直すのは 1 項目だけ
@@ -144,6 +163,7 @@ export function NoteHeader({ app, model, path }: { app: App; model: HeaderModel;
 					<div class="vt-tpl-note-title-row">
 						<div class="vt-tpl-note-title">{model.title}</div>
 						{titleEdit && <EditButton field="title" onClick={() => setEditing("title")} />}
+						{path !== null && <CopyIdentifierButton path={path} />}
 					</div>
 				)}
 				{model.weekday !== null && (

@@ -1,4 +1,6 @@
 import { Menu, Notice } from "obsidian";
+import { COPY_IDENTIFIER_LABEL } from "../../../shared/src/identifier.ts";
+import { copyIdentifierNow } from "../ui/CopyIdentifierButton";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { localToday } from "../core/dates";
 import { formatMinutes } from "../core/format";
@@ -158,6 +160,7 @@ function SubRow(props: {
 		const m = new Menu();
 		const at = props.visible.indexOf(sub.key);
 		m.addItem((mi) => mi.setTitle("Edit").setIcon("pencil").onClick(() => openSubEditor(ctx, sub)));
+		m.addItem((mi) => mi.setTitle(COPY_IDENTIFIER_LABEL).setIcon("copy").onClick(() => copyIdentifierNow(sub.key)));
 		m.addSeparator();
 		if (at > 0) m.addItem((mi) => mi.setTitle("Move up").setIcon("arrow-up").onClick(() => void ctx.writer.stepSub(sub.key, props.visible, -1).catch((err) => ctx.report("サブを並べ替えられませんでした", err))));
 		if (at >= 0 && at < props.visible.length - 1) m.addItem((mi) => mi.setTitle("Move down").setIcon("arrow-down").onClick(() => void ctx.writer.stepSub(sub.key, props.visible, 1).catch((err) => ctx.report("サブを並べ替えられませんでした", err))));

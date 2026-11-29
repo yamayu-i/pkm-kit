@@ -8,7 +8,7 @@ import { linkProps } from "../ui/a11y";
 import { StatusBadge } from "../ui/badges";
 import { Icon } from "../ui/Icon";
 import { useStoreVersion } from "../ui/hooks";
-import { LabelsField, formatDateTime } from "./IssueHeader";
+import { LabelsField, HeaderMeta } from "./IssueHeader";
 
 /**
  * その場で編集する 1 行の欄（M3 の outlined text field 風の `.vt-name-field`。枠の上にラベル、下に説明かエラー）。Enter か、欄を離れたときに保存する。Escape で元に戻す。
@@ -80,10 +80,7 @@ export function MemberHeader(props: { ctx: TaskContext; path: string }) {
 		.sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
 	return (
 		<div class="vt-issue vt-member">
-			<div class="vt-meta">
-				<span>created {formatDateTime(member.created)}</span>
-				<span>updated {formatDateTime(ctx.store.mtime(path))}</span>
-			</div>
+			<HeaderMeta created={member.created} updated={ctx.store.mtime(path)} identifier={member.id} />
 			<div class="vt-title vt-member-title">
 				<Icon name="user" class="vt-member-icon" />
 				<span class="vt-member-nickname">{member.nickname}</span>
