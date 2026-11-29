@@ -130,4 +130,5 @@
 | [0255](0255-calendar-lane-and-sub-calendar-or-period.md) | 承認 | 今日の Calendar をボードの最上部の欄に出し、サブの Calendar と期間を両立させない |
 | [0258](0258-asset-picker-with-preview.md) | 承認 | /asset と @asset で、asset/ にあるファイルをプレビューしながら選んで入れる |
 | [0260](0260-shortcuts-note.md) | 承認 | Tasks サイドバーをやめ、View へのボタンと自由なリンクを持つショートカットノートをリボンから開く |
+| [0262](0262-daily-plan-once-and-next-in-organize.md) | 提案 | Today の段取りを朝 1 回にし、日中は Organize から Next を選べるようにする |
 <!-- adr-index:end -->
