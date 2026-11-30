@@ -3,7 +3,7 @@ import { parse } from "yaml";
 import { emptyVaultData, TaskIndex } from "../src/core/index";
 import { parseIssue } from "../src/core/schema";
 import { parseSubIssues, type SubIssue } from "../src/core/sub-issue";
-import { capacityOn, columnLoad, dayLoad, effectiveEstimates, loadItems, loadLabel, needsBudget, needsEstimate, projectGroups, unallocatedBudget, sizeOf, SIZES, XL_MESSAGE } from "../src/core/projects";
+import { capacityOn, columnLoad, dayLoad, effectiveEstimates, loadItems, loadLabel, needsBudget, needsEstimate, projectGroups, projectListText, unallocatedBudget, sizeOf, SIZES, XL_MESSAGE } from "../src/core/projects";
 
 // 2026-11-15 は日曜
 const today = "2026-11-16";
@@ -182,5 +182,25 @@ describe("親の予算を促す印（ADR-0231 の追記）", () => {
 		expect(needsBudget(issue("i-1", { estimated: 0 }), near, today)).toBe(false);
 		expect(needsBudget(issue("i-1"), far, today)).toBe(false);
 		expect(needsBudget(issue("i-1"), estimated, today)).toBe(false);
+	});
+});
+
+describe("Projects の箇条書きのコピー", () => {
+	it("親（期限があれば Deadline）と閉じていないサブを、end の日付と曜日付きで並べる", () => {
+		const data = emptyVaultData();
+		data.issues = [issue("i-1", { summary: "Launch", deadline: "2026-11-30" }), issue("i-2", { summary: "Docs" }), issue("i-3", { summary: "Empty", soft_deadline: "2026-12-01" })];
+		data.subIssues = [
+			...subsOf("i-1", block("aaaaaa", "start: 2026-11-16\nend: 2026-11-20\n") + block("bbbbbb").replace("status: open", "status: closed") + block("cccccc", "scheduled: 2026-11-24\n") + block("dddddd")),
+			...subsOf("i-2", block("eeeeee", "start: 2026-12-01\nend: 2026-12-04\n")),
+		];
+		data.issues.push(issue("i-4", { summary: "No subs" }));
+		const index = new TaskIndex(data);
+		expect(projectListText(index)).toBe(
+			["- Launch (Deadline: 11/30 MON)", "  - 11/20 FRI aaaaaa", "  - 11/24 TUE cccccc", "  - dddddd", "- Docs", "  - 12/04 FRI eeeeee"].join("\n"),
+		);
+	});
+
+	it("Project がなければ空", () => {
+		expect(projectListText(new TaskIndex(emptyVaultData()))).toBe("");
 	});
 });

@@ -1,4 +1,4 @@
-import { addDays, diffDays, weekdayOf, type LocalDate } from "./dates";
+import { addDays, diffDays, formatShortDate, weekdayOf, type LocalDate } from "./dates";
 import type { TaskIndex } from "./index";
 import { awaitsEstimate, type Issue } from "./schema";
 import { isDone, visibleSubs, type SubIssue } from "./sub-issue";
@@ -40,6 +40,24 @@ export function projectGroups(index: TaskIndex, showClosed: boolean): ProjectGro
 	}
 	groups.sort((a, b) => compareNullable(projectDue(a.issue), projectDue(b.issue)) || compareNullable(a.firstEnd, b.firstEnd) || ID_NUM(a.issue.id) - ID_NUM(b.issue.id));
 	return groups.map(({ firstEnd: _, ...g }) => g);
+}
+
+/**
+ * 計画表に貼るための箇条書き。Projects と同じ順に、親の題（期限があれば末尾に `(Deadline: 11/30 MON)`）と、
+ * その下に閉じていないサブを md の順に `  - 12/04 FRI 題` で並べる。日付はサブの end（Calendar の日だけならその日）で、ないサブは題だけ。
+ * 画面の閉じたサブの表示には関係なく、閉じたサブは入れない
+ */
+export function projectListText(index: TaskIndex): string {
+	const lines: string[] = [];
+	for (const g of projectGroups(index, false)) {
+		const due = projectDue(g.issue);
+		lines.push(`- ${g.issue.summary}${due ? ` (Deadline: ${formatShortDate(due)})` : ""}`);
+		for (const s of g.subs) {
+			const end = daysOf(s)?.end;
+			lines.push(`  - ${end ? `${formatShortDate(end)} ` : ""}${s.summary}`);
+		}
+	}
+	return lines.join("\n");
 }
 
 /** サブに使う見積もり。sub はサブの値、budget は親の予算の割り振り */
