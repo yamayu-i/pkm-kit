@@ -158,6 +158,7 @@ export function dueMark(hard: readonly (LocalDate | null)[], today: LocalDate, d
 
 /** issue の期限の印（deadline と soft deadline） */
 export const issueDueMark = (i: Pick<Issue, "deadline" | "softDeadline">, today: LocalDate, days = 3) => dueMark([i.deadline], today, days, [i.softDeadline]);
+/** サブの期限の印（end。ADR-0190） */
 export const subDueMark = (s: Pick<SubIssue, "end">, today: LocalDate, days = 3) => dueMark([s.end], today, days);
 
 /** Pick の候補（ADR-0150, 0203）: Next の issue と、親ごとにまとめたサブと、次の行動のない Project */
