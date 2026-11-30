@@ -135,19 +135,22 @@ export function calendarRows(index: TaskIndex, today: LocalDate): CalendarRow[] 
 	return [...rows.values()].sort((a, b) => a.since.localeCompare(b.since) || a.key.localeCompare(b.key, "en", { numeric: true }));
 }
 
-/** Pick の行の期限の印（ADR-0262）。期限切れか、days 日以内（今日を含む） */
-export type DueMark = "overdue" | "due-soon";
+/**
+ * Pick の行の期限の印（ADR-0262）。期限切れか、days 日以内（今日を含む）。
+ * soft deadline だけが過ぎたものは期限切れと分け、soft-overdue にする（守れなくても困らない日なので、赤にしない）
+ */
+export type DueMark = "overdue" | "soft-overdue" | "due-soon";
 
-export function dueMark(dates: readonly (LocalDate | null)[], today: LocalDate, days = 3): DueMark | null {
-	const set = dates.filter((d): d is LocalDate => d !== null);
-	if (set.some((d) => d < today)) return "overdue";
-	if (set.some((d) => diffDays(d, today) <= days)) return "due-soon";
+export function dueMark(hard: readonly (LocalDate | null)[], today: LocalDate, days = 3, soft: readonly (LocalDate | null)[] = []): DueMark | null {
+	const set = (ds: readonly (LocalDate | null)[]) => ds.filter((d): d is LocalDate => d !== null);
+	if (set(hard).some((d) => d < today)) return "overdue";
+	if (set(soft).some((d) => d < today)) return "soft-overdue";
+	if ([...set(hard), ...set(soft)].some((d) => diffDays(d, today) <= days)) return "due-soon";
 	return null;
 }
 
 /** issue の期限の印（deadline と soft deadline） */
-export const issueDueMark = (i: Pick<Issue, "deadline" | "softDeadline">, today: LocalDate, days = 3) => dueMark([i.deadline, i.softDeadline], today, days);
-/** サブの期限の印（end。ADR-0190） */
+export const issueDueMark = (i: Pick<Issue, "deadline" | "softDeadline">, today: LocalDate, days = 3) => dueMark([i.deadline], today, days, [i.softDeadline]);
 export const subDueMark = (s: Pick<SubIssue, "end">, today: LocalDate, days = 3) => dueMark([s.end], today, days);
 
 /** Pick の候補（ADR-0150, 0203）: Next の issue と、親ごとにまとめたサブと、次の行動のない Project */

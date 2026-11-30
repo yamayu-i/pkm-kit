@@ -2366,13 +2366,14 @@ function calendarRows(index, today) {
   for (const r3 of rows.values()) r3.reasons.sort((a3, b2) => REASON_ORDER.indexOf(a3) - REASON_ORDER.indexOf(b2));
   return [...rows.values()].sort((a3, b2) => a3.since.localeCompare(b2.since) || a3.key.localeCompare(b2.key, "en", { numeric: true }));
 }
-function dueMark(dates, today, days = 3) {
-  const set = dates.filter((d3) => d3 !== null);
-  if (set.some((d3) => d3 < today)) return "overdue";
-  if (set.some((d3) => diffDays(d3, today) <= days)) return "due-soon";
+function dueMark(hard, today, days = 3, soft = []) {
+  const set = (ds) => ds.filter((d3) => d3 !== null);
+  if (set(hard).some((d3) => d3 < today)) return "overdue";
+  if (set(soft).some((d3) => d3 < today)) return "soft-overdue";
+  if ([...set(hard), ...set(soft)].some((d3) => diffDays(d3, today) <= days)) return "due-soon";
   return null;
 }
-var issueDueMark = (i3, today, days = 3) => dueMark([i3.deadline, i3.softDeadline], today, days);
+var issueDueMark = (i3, today, days = 3) => dueMark([i3.deadline], today, days, [i3.softDeadline]);
 var subDueMark = (s3, today, days = 3) => dueMark([s3.end], today, days);
 var priorityRank = (p3) => p3 === null ? PRIORITIES.length : PRIORITIES.indexOf(p3);
 var nullsLast = (a3, b2) => a3 === b2 ? 0 : a3 === null ? 1 : b2 === null ? -1 : a3.localeCompare(b2);
@@ -4736,6 +4737,23 @@ function StatusBadge(props) {
     props.status,
     props.onClick && props.wide && /* @__PURE__ */ u3(Icon, { name: "chevron-down", class: "vt-trailing" })
   ] });
+}
+function StatusIconButton(props) {
+  return /* @__PURE__ */ u3(
+    "button",
+    {
+      type: "button",
+      class: "vt-status-icon-button",
+      "aria-label": `Status: ${props.status}`,
+      title: `Status: ${props.status}`,
+      onClick: (e3) => {
+        e3.stopPropagation();
+        props.onClick(e3);
+      },
+      onKeyDown: (e3) => e3.stopPropagation(),
+      children: /* @__PURE__ */ u3(StatusIcon, { status: props.status })
+    }
+  );
 }
 function IdBadge(props) {
   return /* @__PURE__ */ u3("span", { class: `vt-badge vt-id vt-status-${props.issue.status}`, children: props.issue.id });
@@ -10552,12 +10570,12 @@ function IssueTable(props) {
         return issue.created ? /* @__PURE__ */ u3("span", { class: "vt-num", children: issue.created.slice(0, 10) }) : /* @__PURE__ */ u3("span", { class: "vt-muted", children: "\u2014" });
     }
   };
-  return /* @__PURE__ */ u3("div", { class: "vt-table", role: "table", style: { "--vt-cols": String(columns.length) }, children: [
+  return /* @__PURE__ */ u3("div", { class: `vt-table${props.compact ? " is-compact" : ""}`, role: "table", style: { "--vt-cols": String(columns.length) }, children: [
     /* @__PURE__ */ u3("div", { class: "vt-tr vt-thead", role: "row", children: [
       onSelect && (props.selectAll === false ? /* @__PURE__ */ u3("span", {}) : /* @__PURE__ */ u3("input", { type: "checkbox", "aria-label": "Select all", checked: all, onChange: () => onSelect(all ? /* @__PURE__ */ new Set() : new Set(issues.map((i3) => i3.id))) })),
       /* @__PURE__ */ u3("span", { class: "vt-th vt-col-main", children: "issue" }),
       /* @__PURE__ */ u3("span", { class: "vt-th vt-col-priority", children: "priority" }),
-      /* @__PURE__ */ u3("span", { class: "vt-th vt-col-status", children: "status" }),
+      !props.compact && /* @__PURE__ */ u3("span", { class: "vt-th vt-col-status", children: "status" }),
       columns.map((c3) => /* @__PURE__ */ u3("span", { class: `vt-th vt-col-${c3}`, children: c3 })),
       /* @__PURE__ */ u3("span", { class: "vt-th vt-col-menu" })
     ] }),
@@ -10567,12 +10585,13 @@ function IssueTable(props) {
         return /* @__PURE__ */ u3("input", { type: "checkbox", checked: selected?.has(issue.id) ?? false, disabled: lock !== null, title: lock ?? void 0, onChange: () => toggle2(issue.id), "aria-label": `Select ${issue.id}` });
       })(),
       /* @__PURE__ */ u3("span", { class: "vt-col-main", ...linkProps((e3) => void ctx.openPath(issue.path, import_obsidian27.Keymap.isModEvent(e3) !== false)), children: [
+        props.compact && /* @__PURE__ */ u3(StatusIconButton, { status: issue.status, onClick: (e3) => showStatusMenu(ctx, e3, issue.id) }),
         props.lead?.(issue),
-        /* @__PURE__ */ u3(IdBadge, { issue }),
+        !props.compact && /* @__PURE__ */ u3(IdBadge, { issue }),
         /* @__PURE__ */ u3("span", { class: "vt-cell-summary", title: issue.summary, children: issue.summary })
       ] }),
       /* @__PURE__ */ u3("span", { class: "vt-col-priority", children: /* @__PURE__ */ u3(PriorityBadge, { priority: issue.priority, onClick: (e3) => priorityMenu(e3, issue.priority, saveIssue(ctx, issue)) }) }),
-      /* @__PURE__ */ u3("span", { class: "vt-col-status", children: /* @__PURE__ */ u3(StatusBadge, { status: issue.status, onClick: (e3) => showStatusMenu(ctx, e3, issue.id) }) }),
+      !props.compact && /* @__PURE__ */ u3("span", { class: "vt-col-status", children: /* @__PURE__ */ u3(StatusBadge, { status: issue.status, onClick: (e3) => showStatusMenu(ctx, e3, issue.id) }) }),
       columns.map((c3) => /* @__PURE__ */ u3("span", { class: `vt-col-${c3}`, children: cell(issue, c3) })),
       /* @__PURE__ */ u3("span", { class: "vt-col-menu", children: /* @__PURE__ */ u3("button", { class: "vt-icon-button", "aria-label": `Edit ${issue.id}`, title: "Edit", onClick: (e3) => issueRowMenu(ctx, e3, issue), children: /* @__PURE__ */ u3(Icon, { name: "more-horizontal" }) }) })
     ] }, issue.id))
@@ -10587,10 +10606,15 @@ function ActionBar(props) {
 }
 
 // src/views/NextList.tsx
-var MARK_LABEL = { overdue: "Overdue", "due-soon": "Due soon" };
+var MARK_LABEL = {
+  overdue: { label: "Overdue", title: "Deadline passed" },
+  "soft-overdue": { label: "Late", title: "Soft deadline passed" },
+  "due-soon": { label: "Due soon", title: "Due within 3 days" }
+};
 function DueMarkChip(props) {
   if (props.mark === null) return null;
-  return /* @__PURE__ */ u3("span", { class: `vt-chip-mini vt-mark is-${props.mark}`, children: MARK_LABEL[props.mark] });
+  const { label, title } = MARK_LABEL[props.mark];
+  return /* @__PURE__ */ u3("span", { class: `vt-chip-mini vt-mark is-${props.mark}`, title, children: label });
 }
 function useNextViewed(ctx, root) {
   h2(() => {
@@ -10641,6 +10665,7 @@ function NextList(props) {
           selectAll: false,
           locked: (i3) => lock(i3.id, i3.status),
           lead: (i3) => /* @__PURE__ */ u3(DueMarkChip, { mark: issueDueMark(i3, today) }),
+          compact: true,
           columns: ["labels", "estimated", "deadline", "reviewed"]
         }
       )

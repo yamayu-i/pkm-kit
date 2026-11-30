@@ -16,7 +16,7 @@
 
 ### Next の一覧
 
-Today の Pick と同じ部品（[ADR-0262](../../../../src/docs/adr/0262-daily-plan-once-and-next-in-organize.md)）。Next の issue とサブを、今日のボードに載っているものも含めて出し、行の先頭のチェックボックスで載せ外しする（着手したものは外せない）。期限切れか期限が近い行には印。行の「…」で Tickler・status などを 1 件ずつ変える。一覧が画面に出て Obsidian が前面にあるあいだ、見た時刻をこの端末の設定に書く（リボンの黄色い点に使う）
+Today の Pick と同じ部品（[ADR-0262](../../../../src/docs/adr/0262-daily-plan-once-and-next-in-organize.md)）。Next の issue とサブを、今日のボードに載っているものも含めて出し、行の先頭のチェックボックスで載せ外しする（着手したものは外せない）。行は status のアイコンと題で始まり、ID は出さない。期限切れか期限が近い行には印（Overdue・Late・Due soon。Today の Pick と同じ）。行の「…」で Tickler・status などを 1 件ずつ変える。一覧が画面に出て Obsidian が前面にあるあいだ、見た時刻をこの端末の設定に書く（リボンの黄色い点に使う）
 
 ## 使う概念
 

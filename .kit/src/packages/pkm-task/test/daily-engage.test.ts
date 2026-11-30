@@ -65,6 +65,10 @@ describe("Pick の期限の印（ADR-0262）", () => {
 	it("期限切れが先、3 日以内なら期限が近い、それより先と期限なしは印なし", () => {
 		expect(issueDueMark({ deadline: "2026-11-15", softDeadline: "2026-11-17" }, today)).toBe("overdue");
 		expect(issueDueMark({ deadline: null, softDeadline: "2026-11-19" }, today)).toBe("due-soon");
+		// soft deadline だけが過ぎたものは期限切れと分ける。deadline も過ぎていれば期限切れ
+		expect(issueDueMark({ deadline: null, softDeadline: "2026-11-15" }, today)).toBe("soft-overdue");
+		expect(issueDueMark({ deadline: "2026-11-17", softDeadline: "2026-11-15" }, today)).toBe("soft-overdue");
+		expect(issueDueMark({ deadline: "2026-11-14", softDeadline: "2026-11-15" }, today)).toBe("overdue");
 		expect(issueDueMark({ deadline: "2026-11-16", softDeadline: null }, today)).toBe("due-soon");
 		expect(issueDueMark({ deadline: "2026-11-20", softDeadline: null }, today)).toBeNull();
 		expect(issueDueMark({ deadline: null, softDeadline: null }, today)).toBeNull();
