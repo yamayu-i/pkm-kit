@@ -3819,21 +3819,25 @@ body.is-mobile .vt-toast {
 	cursor: grabbing;
 }
 
+/*
+ * つまみの当たり判定は 16px: 棒の内側 8px（短い棒でも、ずらす所を残す）と、外側 8px。
+ * 外側は行の空いた所なので、ほかの操作を邪魔しない。右のコネクタは、この外側より右に置く
+ */
 .vt-timeline-handle {
 	position: absolute;
 	top: 0;
 	bottom: 0;
-	width: 8px;
+	width: 16px;
 	cursor: ew-resize;
 	touch-action: none;
 }
 
 .vt-timeline-handle.is-start {
-	left: 0;
+	left: -8px;
 }
 
 .vt-timeline-handle.is-end {
-	right: 0;
+	right: -8px;
 }
 
 /* 予定日の点と、期限の印 */
@@ -3948,7 +3952,9 @@ body.is-mobile .vt-toast {
 .vt-timeline-connector {
 	position: absolute;
 	top: 4px;
-	right: -16px;
+	/* 右のつまみの外側（8px）と 4px あけて、その右に置く。つまみより上に重ねる */
+	right: -24px;
+	z-index: 1;
 	width: 12px;
 	height: 12px;
 	border: 1px solid var(--vt-primary);

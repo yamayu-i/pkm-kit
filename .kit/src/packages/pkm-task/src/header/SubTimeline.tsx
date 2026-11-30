@@ -23,8 +23,10 @@ const CALENDAR_HIT = 28;
 
 /** 1 行の高さ（px）。styles.css の .vt-timeline と同じ */
 const ROW = 36;
-/** 棒の両端のつまみの幅（px）。棒がこれの 3 倍より短ければ、つまみを出さずに丸ごとずらす */
+/** 棒の両端のつまみの、棒の内側の幅（px。外側にも同じだけはみ出す。styles.css の .vt-timeline-handle）。棒がこれの 3 倍より短ければ、つまみを出さずに丸ごとずらす */
 const HANDLE = 8;
+/** 棒の右端から Estimate のボタンまでの間（px）。つまみの外側とコネクタ（styles.css の .vt-timeline-connector）をよける */
+const ESTIMATE_GAP = 28;
 
 /**
  * 図の行（ADR-0231）。Project の行（題・期間をまとめた棒・期限の印。読むだけ）とサブの行。
@@ -501,7 +503,7 @@ export function TimelineChart(props: {
 												</div>
 											)}
 											{bar && needsEstimate(sub, today) && (
-												<button type="button" class="vt-timeline-estimate" style={{ left: `${left + barWidth + 16}px` }} title="No estimate: choose a size" onClick={(e) => pickSize(e, sub)}>
+												<button type="button" class="vt-timeline-estimate" style={{ left: `${left + barWidth + ESTIMATE_GAP}px` }} title="No estimate: choose a size" onClick={(e) => pickSize(e, sub)}>
 													Estimate
 												</button>
 											)}
