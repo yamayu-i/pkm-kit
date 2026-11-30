@@ -14,12 +14,26 @@ import { closeIssues } from "../obsidian/issue-actions";
 import { IssueTable } from "../ui/IssueTable";
 import { ParentHead } from "./Board";
 
-const MARK_LABEL: Record<DueMark, string> = { overdue: "Overdue", "due-soon": "Due soon" };
+const MARK_LABEL: Record<DueMark, { label: string; title: string }> = {
+	overdue: { label: "Overdue", title: "Deadline passed" },
+	"due-today": { label: "Today", title: "Deadline is today" },
+	"soft-overdue": { label: "Late", title: "Soft deadline passed" },
+	"soft-due-today": { label: "Today", title: "Soft deadline is today" },
+	"due-soon": { label: "Due soon", title: "Due within 3 days" },
+};
 
-/** 期限の印（ADR-0262）。期限切れは赤、期限が近いは黄の小さいチップ */
+/**
+ * 期限の印（ADR-0262）の小さいチップ。期限切れ（Overdue）は赤、deadline が今日（Today）は濃い赤、soft deadline が今日（Today）はピンク、
+ * soft deadline だけが過ぎたもの（Late）と期限が近いもの（Due soon）は黄
+ */
 export function DueMarkChip(props: { mark: DueMark | null }) {
 	if (props.mark === null) return null;
-	return <span class={`vt-chip-mini vt-mark is-${props.mark}`}>{MARK_LABEL[props.mark]}</span>;
+	const { label, title } = MARK_LABEL[props.mark];
+	return (
+		<span class={`vt-chip-mini vt-mark is-${props.mark}`} title={title}>
+			{label}
+		</span>
+	);
 }
 
 /**
@@ -81,6 +95,7 @@ export function NextList(props: { ctx: TaskContext; today: LocalDate; board: Boa
 						selectAll={false}
 						locked={(i) => lock(i.id, i.status)}
 						lead={(i) => <DueMarkChip mark={issueDueMark(i, today)} />}
+						compact
 						columns={["labels", "estimated", "deadline", "reviewed"]}
 					/>
 				</section>

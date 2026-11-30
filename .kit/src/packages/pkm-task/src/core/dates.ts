@@ -37,7 +37,7 @@ export function localDateTime(now: Date = new Date()): string {
 	);
 }
 
-/** `11/02 (mon)` */
+/** `11/02 MON`。曜日は英大文字 3 字（ADR-0228 の表示と、デイリーノートの題と同じ） */
 export function formatShortDate(date: LocalDate): string {
-	return `${date.slice(5, 7)}/${date.slice(8, 10)} (${WEEKDAY_NAMES[weekdayOf(date)]})`;
+	return `${date.slice(5, 7)}/${date.slice(8, 10)} ${WEEKDAY_NAMES[weekdayOf(date)]!.toUpperCase()}`;
 }

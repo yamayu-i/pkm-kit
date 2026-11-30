@@ -7,7 +7,7 @@ import { formatMinutes } from "../core/format";
 import type { TaskContext } from "../obsidian/context";
 import { editDue, editLabels, editScheduled, editStatusDetail, editEstimate, issueRowMenu, priorityMenu, saveIssue } from "../obsidian/issue-editors";
 import { showStatusMenu } from "../obsidian/status-change";
-import { IdBadge, PriorityBadge, StatusBadge } from "./badges";
+import { IdBadge, PriorityBadge, StatusBadge, StatusIconButton } from "./badges";
 import { Icon } from "./Icon";
 import { linkProps } from "./a11y";
 
@@ -27,6 +27,8 @@ export function IssueTable(props: {
 	/** その行のチェックボックスを押せなくする理由（null なら押せる。ADR-0262） */
 	locked?: (issue: Issue) => string | null;
 	empty?: string;
+	/** 題を広く見せる（Next の一覧と Today の Calendar の段階。ADR-0262）: ID のバッジを出さず、status の列をやめて status のアイコンを題の前に置く */
+	compact?: boolean;
 }) {
 	const { ctx, issues, selected, onSelect } = props;
 	const columns = props.columns ?? ["status-detail", "soft_deadline", "deadline"];
@@ -75,7 +77,7 @@ export function IssueTable(props: {
 		}
 	};
 	return (
-		<div class="vt-table" role="table" style={{ "--vt-cols": String(columns.length) }}>
+		<div class={`vt-table${props.compact ? " is-compact" : ""}`} role="table" style={{ "--vt-cols": String(columns.length) }}>
 			<div class="vt-tr vt-thead" role="row">
 				{onSelect &&
 					(props.selectAll === false ? (
@@ -85,7 +87,7 @@ export function IssueTable(props: {
 					))}
 				<span class="vt-th vt-col-main">issue</span>
 				<span class="vt-th vt-col-priority">priority</span>
-				<span class="vt-th vt-col-status">status</span>
+				{!props.compact && <span class="vt-th vt-col-status">status</span>}
 				{columns.map((c) => (
 					<span class={`vt-th vt-col-${c}`}>{c}</span>
 				))}
@@ -98,8 +100,9 @@ export function IssueTable(props: {
 						return <input type="checkbox" checked={selected?.has(issue.id) ?? false} disabled={lock !== null} title={lock ?? undefined} onChange={() => toggle(issue.id)} aria-label={`Select ${issue.id}`} />;
 					})()}
 					<span class="vt-col-main" {...linkProps((e) => void ctx.openPath(issue.path, Keymap.isModEvent(e) !== false))}>
+						{props.compact && <StatusIconButton status={issue.status} onClick={(e) => showStatusMenu(ctx, e, issue.id)} />}
 						{props.lead?.(issue)}
-						<IdBadge issue={issue} />
+						{!props.compact && <IdBadge issue={issue} />}
 						<span class="vt-cell-summary" title={issue.summary}>
 							{issue.summary}
 						</span>
@@ -107,9 +110,11 @@ export function IssueTable(props: {
 					<span class="vt-col-priority">
 						<PriorityBadge priority={issue.priority} onClick={(e) => priorityMenu(e, issue.priority, saveIssue(ctx, issue))} />
 					</span>
-					<span class="vt-col-status">
-						<StatusBadge status={issue.status} onClick={(e) => showStatusMenu(ctx, e, issue.id)} />
-					</span>
+					{!props.compact && (
+						<span class="vt-col-status">
+							<StatusBadge status={issue.status} onClick={(e) => showStatusMenu(ctx, e, issue.id)} />
+						</span>
+					)}
 					{columns.map((c) => (
 						<span class={`vt-col-${c}`}>{cell(issue, c)}</span>
 					))}

@@ -7424,7 +7424,7 @@ function localDateTime(now = /* @__PURE__ */ new Date()) {
   return `${localToday(now)}T${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}${sign}${pad2(offset / 60)}:${pad2(offset % 60)}`;
 }
 function formatShortDate(date) {
-  return `${date.slice(5, 7)}/${date.slice(8, 10)} (${WEEKDAY_NAMES[weekdayOf(date)]})`;
+  return `${date.slice(5, 7)}/${date.slice(8, 10)} ${WEEKDAY_NAMES[weekdayOf(date)].toUpperCase()}`;
 }
 
 // src/core/board.ts

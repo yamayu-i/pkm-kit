@@ -65,7 +65,17 @@ describe("Pick の期限の印（ADR-0262）", () => {
 	it("期限切れが先、3 日以内なら期限が近い、それより先と期限なしは印なし", () => {
 		expect(issueDueMark({ deadline: "2026-11-15", softDeadline: "2026-11-17" }, today)).toBe("overdue");
 		expect(issueDueMark({ deadline: null, softDeadline: "2026-11-19" }, today)).toBe("due-soon");
-		expect(issueDueMark({ deadline: "2026-11-16", softDeadline: null }, today)).toBe("due-soon");
+		// soft deadline だけが過ぎたものは期限切れと分ける。deadline も過ぎていれば期限切れ
+		expect(issueDueMark({ deadline: null, softDeadline: "2026-11-15" }, today)).toBe("soft-overdue");
+		expect(issueDueMark({ deadline: "2026-11-17", softDeadline: "2026-11-15" }, today)).toBe("soft-overdue");
+		expect(issueDueMark({ deadline: "2026-11-14", softDeadline: "2026-11-15" }, today)).toBe("overdue");
+		// 期限が今日なら、deadline は due-today、soft deadline は soft-due-today。deadline の今日が強い
+		expect(issueDueMark({ deadline: "2026-11-16", softDeadline: null }, today)).toBe("due-today");
+		expect(issueDueMark({ deadline: null, softDeadline: "2026-11-16" }, today)).toBe("soft-due-today");
+		expect(issueDueMark({ deadline: "2026-11-16", softDeadline: "2026-11-15" }, today)).toBe("due-today");
+		expect(issueDueMark({ deadline: "2026-11-18", softDeadline: "2026-11-16" }, today)).toBe("soft-due-today");
+		expect(subDueMark({ end: "2026-11-16" }, today)).toBe("due-today");
+		expect(issueDueMark({ deadline: "2026-11-17", softDeadline: null }, today)).toBe("due-soon");
 		expect(issueDueMark({ deadline: "2026-11-20", softDeadline: null }, today)).toBeNull();
 		expect(issueDueMark({ deadline: null, softDeadline: null }, today)).toBeNull();
 		expect(subDueMark({ end: "2026-11-18" }, today)).toBe("due-soon");
@@ -83,6 +93,7 @@ describe("Next の一覧と Not next yet（ADR-0262）", () => {
 		issue("i-7", { status: "waiting", deadline: "2026-11-17" }), // Watch で見張る
 		issue("i-8", { clarified: true, scheduled: "2026-11-18", deadline: "2026-11-17" }), // Calendar の日が先
 		issue("i-9", {}, sub("bbbbbb", "Inbox の親のサブ", "start: 2026-11-10\nend: 2026-11-18\n")),
+		issue("i-10", { deadline: "2026-11-16" }), // Inbox で期限が今日
 	]);
 	const board = { ...emptyBoard(), issues: ["i-1"] };
 
@@ -96,6 +107,7 @@ describe("Next の一覧と Not next yet（ADR-0262）", () => {
 	it("Not next yet は、期限が近い Inbox と Tickler の issue とそのサブだけ。Next の一覧と重ならない", () => {
 		const rows = notNextYet(index, today);
 		expect(rows.map((r) => [r.key, r.reason])).toEqual([
+			["i-10", "inbox"],
 			["i-4", "tickler"],
 			["i-3", "inbox"],
 			["i-9#bbbbbb", "inbox"],

@@ -15,6 +15,28 @@ export function StatusBadge(props: { status: Status; wide?: boolean; enter?: boo
 	);
 }
 
+/**
+ * status のアイコンだけのボタン。題の前に置き、題を広く見せる一覧で使う（Next の一覧。ADR-0262）。
+ * 行を押すと issue を開くので、押したことを行に伝えない
+ */
+export function StatusIconButton(props: { status: Status; onClick: (e: MouseEvent) => void }) {
+	return (
+		<button
+			type="button"
+			class="vt-status-icon-button"
+			aria-label={`Status: ${props.status}`}
+			title={`Status: ${props.status}`}
+			onClick={(e) => {
+				e.stopPropagation();
+				props.onClick(e);
+			}}
+			onKeyDown={(e) => e.stopPropagation()}
+		>
+			<StatusIcon status={props.status} />
+		</button>
+	);
+}
+
 /** ID のバッジ。色は status と同じ */
 export function IdBadge(props: { issue: Issue }) {
 	return <span class={`vt-badge vt-id vt-status-${props.issue.status}`}>{props.issue.id}</span>;
