@@ -2443,6 +2443,26 @@ body.is-mobile .vt-toast {
 	margin-right: 4px;
 }
 
+/* routine の積み残し（Today の Calendar の段階）。狭い画面では Close・Cancel を 2 行目の右に回し、題を広く見せる */
+@container (max-width: 480px) {
+	.vt-missed-routines .vt-routine-row {
+		flex-wrap: wrap;
+	}
+
+	.vt-missed-routines .vt-routine-row .vt-cell-summary {
+		flex: 1 1 0;
+	}
+
+	.vt-missed-routines .vt-routine-row .vt-spacer {
+		flex-basis: 100%;
+		height: 0;
+	}
+
+	.vt-missed-routines .vt-routine-row .vt-spacer + .vt-button {
+		margin-left: auto;
+	}
+}
+
 /* Next の一覧（ADR-0262）。サブの行はチェックボックスで今日のボードに載せ外しする */
 .vt-next-list {
 	display: flex;
@@ -3123,6 +3143,7 @@ body.is-mobile .vt-toast {
 
 .vt-result-weekday {
 	font-size: var(--vt-type-label-small-size);
+	text-transform: uppercase;
 }
 
 .vt-result-mark {

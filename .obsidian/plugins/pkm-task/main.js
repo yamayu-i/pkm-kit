@@ -778,7 +778,7 @@ function localDateTime(now = /* @__PURE__ */ new Date()) {
   return `${localToday(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}${sign}${pad(offset / 60)}:${pad(offset % 60)}`;
 }
 function formatShortDate(date) {
-  return `${date.slice(5, 7)}/${date.slice(8, 10)} (${WEEKDAY_NAMES[weekdayOf(date)]})`;
+  return `${date.slice(5, 7)}/${date.slice(8, 10)} ${WEEKDAY_NAMES[weekdayOf(date)].toUpperCase()}`;
 }
 
 // src/core/ids.ts
@@ -10826,6 +10826,7 @@ function CalendarIssues(props) {
         selected,
         onSelect: setSelected,
         lead: (i3) => /* @__PURE__ */ u3(ReasonChips, { reasons: reasons.get(i3.id) ?? [] }),
+        compact: true,
         columns: ["calendar", "soft_deadline", "deadline"]
       }
     ),
@@ -10865,15 +10866,14 @@ function CalendarSubs(props) {
 }
 function MissedRoutinesSection(props) {
   const { ctx } = props;
-  return /* @__PURE__ */ u3("section", { class: "vt-card", "aria-label": "Missed routines", children: [
+  return /* @__PURE__ */ u3("section", { class: "vt-card vt-missed-routines", "aria-label": "Missed routines", children: [
     /* @__PURE__ */ u3("div", { class: "vt-section-head", children: [
       /* @__PURE__ */ u3("span", { class: "vt-field-label", children: "Routines" }),
       /* @__PURE__ */ u3("span", { class: "vt-count", children: props.missed.length })
     ] }),
     /* @__PURE__ */ u3("div", { class: "vt-routine-rows", children: props.missed.map(({ date, routine }) => /* @__PURE__ */ u3("div", { class: "vt-routine-row", children: [
       /* @__PURE__ */ u3("span", { class: "vt-date-chip", title: `Scheduled on ${date}`, children: formatShortDate(date) }),
-      /* @__PURE__ */ u3("span", { class: "vt-badge vt-id vt-routine-id", children: routine.id }),
-      /* @__PURE__ */ u3("span", { class: "vt-cell-summary", title: routine.summary, children: routine.summary }),
+      /* @__PURE__ */ u3("span", { class: "vt-cell-summary", title: `${routine.id} ${routine.summary}`, children: routine.summary }),
       /* @__PURE__ */ u3("span", { class: "vt-spacer" }),
       /* @__PURE__ */ u3("button", { class: "vt-button", onClick: () => void setRoutineResult(ctx, date, routine.id, "closed"), children: "Close" }),
       /* @__PURE__ */ u3("button", { class: "vt-button is-text", onClick: () => void setRoutineResult(ctx, date, routine.id, "canceled"), children: "Cancel" })

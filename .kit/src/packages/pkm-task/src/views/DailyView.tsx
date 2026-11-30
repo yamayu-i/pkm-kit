@@ -132,6 +132,7 @@ function CalendarIssues(props: { ctx: TaskContext; rows: Extract<CalendarRow, { 
 				selected={selected}
 				onSelect={setSelected}
 				lead={(i) => <ReasonChips reasons={reasons.get(i.id) ?? []} />}
+				compact
 				columns={["calendar", "soft_deadline", "deadline"]}
 			/>
 			<ActionBar count={sel.length} actions={actions} />
@@ -181,7 +182,7 @@ function CalendarSubs(props: { ctx: TaskContext; rows: Extract<CalendarRow, { ki
 function MissedRoutinesSection(props: { ctx: TaskContext; missed: MissedRoutine[] }) {
 	const { ctx } = props;
 	return (
-		<section class="vt-card" aria-label="Missed routines">
+		<section class="vt-card vt-missed-routines" aria-label="Missed routines">
 			<div class="vt-section-head">
 				<span class="vt-field-label">Routines</span>
 				<span class="vt-count">{props.missed.length}</span>
@@ -192,8 +193,8 @@ function MissedRoutinesSection(props: { ctx: TaskContext; missed: MissedRoutine[
 						<span class="vt-date-chip" title={`Scheduled on ${date}`}>
 							{formatShortDate(date)}
 						</span>
-						<span class="vt-badge vt-id vt-routine-id">{routine.id}</span>
-						<span class="vt-cell-summary" title={routine.summary}>
+						{/* 題を広く見せるため ID は出さない（ADR-0262 の Next の一覧と同じ） */}
+						<span class="vt-cell-summary" title={`${routine.id} ${routine.summary}`}>
 							{routine.summary}
 						</span>
 						<span class="vt-spacer" />

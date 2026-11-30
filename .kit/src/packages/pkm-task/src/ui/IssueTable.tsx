@@ -27,7 +27,7 @@ export function IssueTable(props: {
 	/** その行のチェックボックスを押せなくする理由（null なら押せる。ADR-0262） */
 	locked?: (issue: Issue) => string | null;
 	empty?: string;
-	/** 題を広く見せる（Next の一覧。ADR-0262）: ID のバッジを出さず、status の列をやめて status のアイコンを題の前に置く */
+	/** 題を広く見せる（Next の一覧と Today の Calendar の段階。ADR-0262）: ID のバッジを出さず、status の列をやめて status のアイコンを題の前に置く */
 	compact?: boolean;
 }) {
 	const { ctx, issues, selected, onSelect } = props;

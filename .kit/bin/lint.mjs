@@ -7569,7 +7569,7 @@ function normalizeDate(value) {
   return null;
 }
 function formatShortDate(date) {
-  return `${date.slice(5, 7)}/${date.slice(8, 10)} (${WEEKDAY_NAMES[weekdayOf(date)]})`;
+  return `${date.slice(5, 7)}/${date.slice(8, 10)} ${WEEKDAY_NAMES[weekdayOf(date)].toUpperCase()}`;
 }
 
 // src/core/ids.ts
