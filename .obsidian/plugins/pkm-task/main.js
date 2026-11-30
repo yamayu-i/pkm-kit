@@ -2366,10 +2366,13 @@ function calendarRows(index, today) {
   for (const r3 of rows.values()) r3.reasons.sort((a3, b2) => REASON_ORDER.indexOf(a3) - REASON_ORDER.indexOf(b2));
   return [...rows.values()].sort((a3, b2) => a3.since.localeCompare(b2.since) || a3.key.localeCompare(b2.key, "en", { numeric: true }));
 }
+var isDueAhead = (mark) => mark === "due-today" || mark === "soft-due-today" || mark === "due-soon";
 function dueMark(hard, today, days = 3, soft = []) {
   const set = (ds) => ds.filter((d3) => d3 !== null);
   if (set(hard).some((d3) => d3 < today)) return "overdue";
+  if (set(hard).includes(today)) return "due-today";
   if (set(soft).some((d3) => d3 < today)) return "soft-overdue";
+  if (set(soft).includes(today)) return "soft-due-today";
   if ([...set(hard), ...set(soft)].some((d3) => diffDays(d3, today) <= days)) return "due-soon";
   return null;
 }
@@ -2415,10 +2418,10 @@ function notNextYet(index, today, days = 3) {
   for (const i3 of index.issues.values()) {
     const reason = reasonOf(i3);
     if (reason === null) continue;
-    if (issueDueMark(i3, today, days) === "due-soon" && !(i3.scheduled !== null && i3.scheduled < today)) rows.push({ kind: "issue", key: i3.id, issue: i3, reason, due: nearest([i3.deadline, i3.softDeadline]) });
+    if (isDueAhead(issueDueMark(i3, today, days)) && !(i3.scheduled !== null && i3.scheduled < today)) rows.push({ kind: "issue", key: i3.id, issue: i3, reason, due: nearest([i3.deadline, i3.softDeadline]) });
     for (const s3 of index.subs(i3.id)) {
       if (index.sub(s3.key) !== s3 || !isActive(s3)) continue;
-      if (subDueMark(s3, today, days) === "due-soon" && !(s3.scheduled !== null && s3.scheduled < today)) rows.push({ kind: "sub", key: s3.key, sub: s3, reason, due: s3.end });
+      if (isDueAhead(subDueMark(s3, today, days)) && !(s3.scheduled !== null && s3.scheduled < today)) rows.push({ kind: "sub", key: s3.key, sub: s3, reason, due: s3.end });
     }
   }
   return rows.sort((a3, b2) => a3.due.localeCompare(b2.due) || a3.key.localeCompare(b2.key, "en", { numeric: true }));
@@ -10608,7 +10611,9 @@ function ActionBar(props) {
 // src/views/NextList.tsx
 var MARK_LABEL = {
   overdue: { label: "Overdue", title: "Deadline passed" },
+  "due-today": { label: "Today", title: "Deadline is today" },
   "soft-overdue": { label: "Late", title: "Soft deadline passed" },
+  "soft-due-today": { label: "Today", title: "Soft deadline is today" },
   "due-soon": { label: "Due soon", title: "Due within 3 days" }
 };
 function DueMarkChip(props) {

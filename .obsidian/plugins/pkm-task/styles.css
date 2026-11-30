@@ -2412,7 +2412,8 @@ body.is-mobile .vt-toast {
 	padding: 0 8px;
 }
 
-.vt-chip-mini.vt-mark.is-overdue {
+.vt-chip-mini.vt-mark.is-overdue,
+.vt-chip-mini.vt-mark.is-due-today {
 	background: var(--vt-red-container);
 	color: var(--vt-on-red-container);
 }
@@ -2421,6 +2422,11 @@ body.is-mobile .vt-toast {
 .vt-chip-mini.vt-mark.is-soft-overdue {
 	background: var(--vt-amber-container);
 	color: var(--vt-on-amber-container);
+}
+
+.vt-chip-mini.vt-mark.is-soft-due-today {
+	background: var(--vt-pink-container);
+	color: var(--vt-on-pink-container);
 }
 
 .vt-chip-mini.vt-mark.is-missed {

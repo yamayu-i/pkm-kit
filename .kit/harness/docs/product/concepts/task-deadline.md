@@ -14,7 +14,7 @@ issue 画面で編集する。Today の Calendar の段階の期限切れの行�
 
 ## 使い方の筋道
 
-3 日前から色が薄い黄色 → 黄色 → オレンジ → 赤（当日）と変わり、過ぎると赤い枠が残る。Today では、過ぎたものが Calendar の段階に（Overdue・Soft overdue の印）、3 日以内のものが Pick の行の印（Due soon。soft deadline だけが過ぎたものは Late）か、Next でなければ Pick の末尾の「Not next yet」に出る。
+3 日前から色が薄い黄色 → 黄色 → オレンジ → 赤（当日）と変わり、過ぎると赤い枠が残る。Today では、過ぎたものが Calendar の段階に（Overdue・Soft overdue の印）、3 日以内のものが Pick の行の印（期限が今日なら Today、それ以外は Due soon。soft deadline だけが過ぎたものは Late）か、Next でなければ Pick の末尾の「Not next yet」に出る。
 
 ## 根拠
 

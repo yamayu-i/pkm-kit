@@ -137,14 +137,21 @@ export function calendarRows(index: TaskIndex, today: LocalDate): CalendarRow[] 
 
 /**
  * Pick の行の期限の印（ADR-0262）。期限切れか、days 日以内（今日を含む）。
- * soft deadline だけが過ぎたものは期限切れと分け、soft-overdue にする（守れなくても困らない日なので、赤にしない）
+ * soft deadline だけが過ぎたものは期限切れと分け、soft-overdue にする（守れなくても困らない日なので、赤にしない）。
+ * 期限が今日のものは due-today（deadline・サブの end）か soft-due-today（soft deadline）にする。
+ * 強い順: overdue → due-today → soft-overdue → soft-due-today → due-soon
  */
-export type DueMark = "overdue" | "soft-overdue" | "due-soon";
+export type DueMark = "overdue" | "due-today" | "soft-overdue" | "soft-due-today" | "due-soon";
+
+/** 期限がまだ過ぎていない印（今日までか、days 日以内） */
+export const isDueAhead = (mark: DueMark | null): boolean => mark === "due-today" || mark === "soft-due-today" || mark === "due-soon";
 
 export function dueMark(hard: readonly (LocalDate | null)[], today: LocalDate, days = 3, soft: readonly (LocalDate | null)[] = []): DueMark | null {
 	const set = (ds: readonly (LocalDate | null)[]) => ds.filter((d): d is LocalDate => d !== null);
 	if (set(hard).some((d) => d < today)) return "overdue";
+	if (set(hard).includes(today)) return "due-today";
 	if (set(soft).some((d) => d < today)) return "soft-overdue";
+	if (set(soft).includes(today)) return "soft-due-today";
 	if ([...set(hard), ...set(soft)].some((d) => diffDays(d, today) <= days)) return "due-soon";
 	return null;
 }
@@ -239,10 +246,10 @@ export function notNextYet(index: TaskIndex, today: LocalDate, days = 3): NotNex
 	for (const i of index.issues.values()) {
 		const reason = reasonOf(i);
 		if (reason === null) continue;
-		if (issueDueMark(i, today, days) === "due-soon" && !(i.scheduled !== null && i.scheduled < today)) rows.push({ kind: "issue", key: i.id, issue: i, reason, due: nearest([i.deadline, i.softDeadline]) });
+		if (isDueAhead(issueDueMark(i, today, days)) && !(i.scheduled !== null && i.scheduled < today)) rows.push({ kind: "issue", key: i.id, issue: i, reason, due: nearest([i.deadline, i.softDeadline]) });
 		for (const s of index.subs(i.id)) {
 			if (index.sub(s.key) !== s || !isActive(s)) continue;
-			if (subDueMark(s, today, days) === "due-soon" && !(s.scheduled !== null && s.scheduled < today)) rows.push({ kind: "sub", key: s.key, sub: s, reason, due: s.end! });
+			if (isDueAhead(subDueMark(s, today, days)) && !(s.scheduled !== null && s.scheduled < today)) rows.push({ kind: "sub", key: s.key, sub: s, reason, due: s.end! });
 		}
 	}
 	return rows.sort((a, b) => a.due.localeCompare(b.due) || a.key.localeCompare(b.key, "en", { numeric: true }));

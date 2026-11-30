@@ -16,11 +16,16 @@ import { ParentHead } from "./Board";
 
 const MARK_LABEL: Record<DueMark, { label: string; title: string }> = {
 	overdue: { label: "Overdue", title: "Deadline passed" },
+	"due-today": { label: "Today", title: "Deadline is today" },
 	"soft-overdue": { label: "Late", title: "Soft deadline passed" },
+	"soft-due-today": { label: "Today", title: "Soft deadline is today" },
 	"due-soon": { label: "Due soon", title: "Due within 3 days" },
 };
 
-/** 期限の印（ADR-0262）。期限切れは赤、soft deadline だけが過ぎたもの（Late）と期限が近いものは黄の小さいチップ */
+/**
+ * 期限の印（ADR-0262）の小さいチップ。期限切れ（Overdue）と deadline が今日（Today）は赤、soft deadline が今日（Today）はピンク、
+ * soft deadline だけが過ぎたもの（Late）と期限が近いもの（Due soon）は黄
+ */
 export function DueMarkChip(props: { mark: DueMark | null }) {
 	if (props.mark === null) return null;
 	const { label, title } = MARK_LABEL[props.mark];
