@@ -5251,6 +5251,7 @@ var MULTI_DAY_MESSAGE = "Calendar \u306F 1 \u65E5\u3060\u3051\u3067\u3059\u3002\
 var CALENDAR_HIT = 28;
 var ROW = 36;
 var HANDLE = 8;
+var ESTIMATE_GAP = 28;
 function chartSub(sub) {
   return { id: sub.key, start: sub.start, end: sub.end, scheduled: sub.scheduled, dependsOn: sub.dependsOn.map((d3) => subKey(sub.parent, d3)) };
 }
@@ -5648,7 +5649,7 @@ ${period}`,
                     ]
                   }
                 ),
-                bar && needsEstimate(sub, today) && /* @__PURE__ */ u3("button", { type: "button", class: "vt-timeline-estimate", style: { left: `${left + barWidth + 16}px` }, title: "No estimate: choose a size", onClick: (e3) => pickSize(e3, sub), children: "Estimate" })
+                bar && needsEstimate(sub, today) && /* @__PURE__ */ u3("button", { type: "button", class: "vt-timeline-estimate", style: { left: `${left + barWidth + ESTIMATE_GAP}px` }, title: "No estimate: choose a size", onClick: (e3) => pickSize(e3, sub), children: "Estimate" })
               ] });
             })
           ] })
