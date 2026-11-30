@@ -2412,8 +2412,7 @@ body.is-mobile .vt-toast {
 	padding: 0 8px;
 }
 
-.vt-chip-mini.vt-mark.is-overdue,
-.vt-chip-mini.vt-mark.is-due-today {
+.vt-chip-mini.vt-mark.is-overdue {
 	background: var(--vt-red-container);
 	color: var(--vt-on-red-container);
 }
@@ -2422,6 +2421,12 @@ body.is-mobile .vt-toast {
 .vt-chip-mini.vt-mark.is-soft-overdue {
 	background: var(--vt-amber-container);
 	color: var(--vt-on-amber-container);
+}
+
+/* deadline が今日の Today は、deadline の列の当日の色（濃い赤）に揃え、soft deadline の Today（ピンク）と分ける */
+.vt-chip-mini.vt-mark.is-due-today {
+	background: var(--vt-due-0);
+	color: var(--vt-on-due-0);
 }
 
 .vt-chip-mini.vt-mark.is-soft-due-today {

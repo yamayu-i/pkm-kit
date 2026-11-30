@@ -23,7 +23,7 @@ const MARK_LABEL: Record<DueMark, { label: string; title: string }> = {
 };
 
 /**
- * 期限の印（ADR-0262）の小さいチップ。期限切れ（Overdue）と deadline が今日（Today）は赤、soft deadline が今日（Today）はピンク、
+ * 期限の印（ADR-0262）の小さいチップ。期限切れ（Overdue）は赤、deadline が今日（Today）は濃い赤、soft deadline が今日（Today）はピンク、
  * soft deadline だけが過ぎたもの（Late）と期限が近いもの（Due soon）は黄
  */
 export function DueMarkChip(props: { mark: DueMark | null }) {
