@@ -23,7 +23,7 @@ __export(main_exports, {
   default: () => PkmTaskPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian34 = require("obsidian");
+var import_obsidian35 = require("obsidian");
 
 // ../../node_modules/.pnpm/preact@10.29.8/node_modules/preact/dist/preact.module.js
 var n;
@@ -3112,6 +3112,18 @@ function projectGroups(index, showClosed) {
   }
   groups.sort((a3, b2) => compareNullable(projectDue(a3.issue), projectDue(b2.issue)) || compareNullable(a3.firstEnd, b2.firstEnd) || ID_NUM(a3.issue.id) - ID_NUM(b2.issue.id));
   return groups.map(({ firstEnd: _2, ...g2 }) => g2);
+}
+function projectListText(index) {
+  const lines = [];
+  for (const g2 of projectGroups(index, false)) {
+    const due = projectDue(g2.issue);
+    lines.push(`- ${g2.issue.summary}${due ? ` (Deadline: ${formatShortDate(due)})` : ""}`);
+    for (const s3 of g2.subs) {
+      const end = daysOf(s3)?.end;
+      lines.push(`  - ${end ? `${formatShortDate(end)} ` : ""}${s3.summary}`);
+    }
+  }
+  return lines.join("\n");
 }
 function effectiveEstimates(parent, subs) {
   const out = /* @__PURE__ */ new Map();
@@ -11374,6 +11386,7 @@ function PresetListView(props) {
 }
 
 // src/views/ProjectsView.tsx
+var import_obsidian30 = require("obsidian");
 function ProjectsView(props) {
   const { ctx } = props;
   useStoreVersion(ctx.store);
@@ -11386,6 +11399,15 @@ function ProjectsView(props) {
   const closed = groups.reduce((n2, g2) => n2 + g2.closed, 0);
   const noEstimate = groups.reduce((n2, g2) => n2 + g2.subs.filter((s3) => needsEstimate(s3, today)).length, 0);
   const openSub2 = (sub) => void ctx.openPath(sub.path).then(() => revealSub(sub)).catch((e3) => ctx.report("\u30B5\u30D6\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F", e3));
+  const copyList = () => void (async () => {
+    try {
+      if (!navigator.clipboard) throw new Error("\u3053\u306E\u74B0\u5883\u3067\u306F\u30AF\u30EA\u30C3\u30D7\u30DC\u30FC\u30C9\u3092\u4F7F\u3048\u307E\u305B\u3093");
+      await navigator.clipboard.writeText(projectListText(index));
+      new import_obsidian30.Notice("Projects \u3092\u7B87\u6761\u66F8\u304D\u3067\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F");
+    } catch (e3) {
+      new import_obsidian30.Notice(`\u30B3\u30D4\u30FC\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${e3 instanceof Error ? e3.message : String(e3)}`);
+    }
+  })();
   return /* @__PURE__ */ u3("div", { class: "vt-page vt-projects", children: [
     /* @__PURE__ */ u3("header", { class: "vt-page-head", children: [
       /* @__PURE__ */ u3("h2", { class: "vt-page-title", children: "Projects" }),
@@ -11395,6 +11417,10 @@ function ProjectsView(props) {
         noEstimate
       ] }),
       /* @__PURE__ */ u3("span", { class: "vt-spacer" }),
+      groups.length > 0 && /* @__PURE__ */ u3("button", { type: "button", class: "vt-button vt-projects-copy", title: "Copy projects and open sub-issues (with end dates) as a bulleted list", onClick: copyList, children: [
+        /* @__PURE__ */ u3(Icon, { name: "clipboard-list", fallback: "copy" }),
+        "Copy as list"
+      ] }),
       closed > 0 && /* @__PURE__ */ u3("button", { type: "button", class: "vt-text-button", onClick: () => setShowClosed((v3) => !v3), children: closedLabel(closed, showClosed) })
     ] }),
     groups.length === 0 ? /* @__PURE__ */ u3("div", { class: "vt-empty", children: "No projects" }) : /* @__PURE__ */ u3(TimelineChart, { ctx, rows, scale, onScale: setScale, load: { capacity: ctx.settings.capacity, items: loadItems(groups, index) }, onSubLabel: openSub2, stickyScrollbar: true })
@@ -11402,7 +11428,7 @@ function ProjectsView(props) {
 }
 
 // src/views/IssueListView.tsx
-var import_obsidian30 = require("obsidian");
+var import_obsidian31 = require("obsidian");
 
 // src/core/list.ts
 function defaultQuery() {
@@ -11484,7 +11510,7 @@ function IssueListView(props) {
   const done = () => setSelected(/* @__PURE__ */ new Set());
   const labels = index.data.labels.map((l3) => l3.name);
   const presetMenu = (e3) => {
-    const m3 = new import_obsidian30.Menu();
+    const m3 = new import_obsidian31.Menu();
     for (const p3 of ctx.settings.presets) {
       m3.addItem((mi) => mi.setTitle(p3.name).onClick(() => set({ ...defaultQuery(), ...p3.query })));
     }
@@ -11574,7 +11600,7 @@ function IssueListView(props) {
 }
 
 // src/views/OrganizeView.tsx
-var import_obsidian31 = require("obsidian");
+var import_obsidian32 = require("obsidian");
 var CHUNK = 5;
 var SWIPE = 90;
 var FIELD_OF = {
@@ -11712,7 +11738,7 @@ function OrganizeView(props) {
   };
   const priorityMenu2 = (e3) => {
     if (!issue) return;
-    const m3 = new import_obsidian31.Menu();
+    const m3 = new import_obsidian32.Menu();
     for (const p3 of PRIORITIES) m3.addItem((mi) => mi.setTitle(p3).setChecked(issue.priority === p3).onClick(() => void ctx.writer.update(issue.path, { priority: p3 })));
     m3.addItem((mi) => mi.setTitle("None").onClick(() => void ctx.writer.update(issue.path, { priority: null })));
     m3.showAtMouseEvent(e3);
@@ -11885,7 +11911,7 @@ function OrganizeView(props) {
 }
 
 // src/views/RoutineListView.tsx
-var import_obsidian32 = require("obsidian");
+var import_obsidian33 = require("obsidian");
 function RoutineForm(props) {
   const [summary, setSummary] = d2("");
   const [draft, setDraft] = d2(defaultRepeatDraft());
@@ -11950,7 +11976,7 @@ function RoutineItem(props) {
       children: [
         /* @__PURE__ */ u3("span", { class: "vt-drag-handle", "aria-hidden": "true", children: /* @__PURE__ */ u3(Icon, { name: "grip-vertical" }) }),
         /* @__PURE__ */ u3("span", { class: "vt-badge vt-id vt-routine-id", children: r3.id }),
-        /* @__PURE__ */ u3("div", { class: "vt-routine-main", ...linkProps((e3) => void ctx.openPath(r3.path, import_obsidian32.Keymap.isModEvent(e3) !== false)), children: [
+        /* @__PURE__ */ u3("div", { class: "vt-routine-main", ...linkProps((e3) => void ctx.openPath(r3.path, import_obsidian33.Keymap.isModEvent(e3) !== false)), children: [
           /* @__PURE__ */ u3("span", { class: "vt-routine-summary", children: r3.summary || "(no summary)" }),
           /* @__PURE__ */ u3("span", { class: "vt-muted", children: [
             r3.repeat ? describeRepeat(r3.repeat) : "Invalid repeat",
@@ -11988,7 +12014,7 @@ function RoutineListView(props) {
   const menu = (e3, r3) => {
     const group = groups.find((g2) => g2.category === r3.category)?.routines ?? [];
     const at = group.findIndex((x2) => x2.id === r3.id);
-    const m3 = new import_obsidian32.Menu();
+    const m3 = new import_obsidian33.Menu();
     if (at > 0) m3.addItem((mi) => mi.setTitle("Move up").setIcon("arrow-up").onClick(() => move2(r3.id, r3.category, group[at - 1].id)));
     if (at >= 0 && at < group.length - 1) m3.addItem((mi) => mi.setTitle("Move down").setIcon("arrow-down").onClick(() => move2(r3.id, r3.category, group[at + 2]?.id ?? null)));
     for (const g2 of groups) {
@@ -12049,7 +12075,7 @@ function RoutineListView(props) {
 }
 
 // src/views/ScheduledView.tsx
-var import_obsidian33 = require("obsidian");
+var import_obsidian34 = require("obsidian");
 var DAYS = 14;
 function ScheduledView(props) {
   const { ctx } = props;
@@ -12074,7 +12100,7 @@ function ScheduledView(props) {
         ] }))
       ] }) }),
       /* @__PURE__ */ u3("tbody", { children: issues.map((i3) => /* @__PURE__ */ u3("tr", { children: [
-        /* @__PURE__ */ u3("th", { class: "vt-sched-sticky", children: /* @__PURE__ */ u3("span", { class: "vt-sched-issue", ...linkProps((e3) => void ctx.openPath(i3.path, import_obsidian33.Keymap.isModEvent(e3) !== false)), children: [
+        /* @__PURE__ */ u3("th", { class: "vt-sched-sticky", children: /* @__PURE__ */ u3("span", { class: "vt-sched-issue", ...linkProps((e3) => void ctx.openPath(i3.path, import_obsidian34.Keymap.isModEvent(e3) !== false)), children: [
           /* @__PURE__ */ u3(IdBadge, { issue: i3 }),
           /* @__PURE__ */ u3("span", { class: "vt-cell-summary", title: i3.summary, children: i3.summary })
         ] }) }),
@@ -12390,7 +12416,7 @@ var VIEWS = [
   { type: "pkm-task-presets", title: "Presets", icon: "copy-plus", component: PresetListView }
 ];
 var REMOVED_SIDEBAR_TYPE = "pkm-task-sidebar";
-var PkmTaskPlugin = class extends import_obsidian34.Plugin {
+var PkmTaskPlugin = class extends import_obsidian35.Plugin {
   store = null;
   undo = null;
   taskSettings = { ...DEFAULT_SETTINGS };
@@ -12401,7 +12427,7 @@ var PkmTaskPlugin = class extends import_obsidian34.Plugin {
     const report = (message, error) => {
       if (error !== void 0) console.error(`pkm-task: ${message}`, error);
       const detail = error instanceof Error ? `: ${error.message}` : "";
-      new import_obsidian34.Notice(`${message}${detail}`);
+      new import_obsidian35.Notice(`${message}${detail}`);
     };
     const writer = new TaskWriter(this.app, store, () => this.taskSettings.deviceName);
     const undo = new StatusUndo(report);
@@ -12423,9 +12449,9 @@ var PkmTaskPlugin = class extends import_obsidian34.Plugin {
       // 一覧の View は左の固定ペインに、そこから開くノートは右のノートペインに出す（ADR-0033）
       openPath: async (path, newTab = false) => {
         const file = this.app.vault.getFileByPath(path);
-        if (file) await openInNotePane(this.app.workspace, file, { newTab, phone: import_obsidian34.Platform.isPhone });
+        if (file) await openInNotePane(this.app.workspace, file, { newTab, phone: import_obsidian35.Platform.isPhone });
       },
-      openView: (type) => openListView(this.app.workspace, type, { phone: import_obsidian34.Platform.isPhone }),
+      openView: (type) => openListView(this.app.workspace, type, { phone: import_obsidian35.Platform.isPhone }),
       report
     };
     for (const spec of VIEWS) {
