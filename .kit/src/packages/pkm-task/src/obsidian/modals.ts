@@ -4,6 +4,7 @@ import { memberExactly, memberLabel, memberMatches, memberQuery, sortMembers } f
 import type { Issue, Member } from "../core/schema";
 import type { SubIssue } from "../core/sub-issue";
 import { registerCloseKey } from "../../../shared/src/modal-keys";
+import { openInInteractionWindow } from "../../../shared/src/modal-window";
 
 /** preact の部品を中身にするモーダル */
 export class PreactModal extends Modal {
@@ -14,6 +15,7 @@ export class PreactModal extends Modal {
 	) {
 		super(app);
 		registerCloseKey(this);
+		openInInteractionWindow(this);
 	}
 
 	override onOpen(): void {
@@ -38,6 +40,7 @@ export class IssueSuggestModal extends FuzzySuggestModal<Issue> {
 	) {
 		super(app);
 		registerCloseKey(this);
+		openInInteractionWindow(this);
 		this.setPlaceholder(placeholder);
 	}
 
@@ -84,6 +87,7 @@ export class BoardIssueModal extends SuggestModal<BoardChoice> {
 	) {
 		super(app);
 		registerCloseKey(this);
+		openInInteractionWindow(this);
 		this.setPlaceholder("Search issues and sub-issues, or type a summary to create one");
 	}
 
@@ -112,6 +116,7 @@ export class MemberSuggestModal extends SuggestModal<MemberChoice> {
 	) {
 		super(app);
 		registerCloseKey(this);
+		openInInteractionWindow(this);
 		this.setPlaceholder("Search delegates by @alias, nickname or name, or type a name to create one");
 	}
 

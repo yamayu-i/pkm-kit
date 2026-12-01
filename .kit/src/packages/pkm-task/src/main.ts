@@ -2,6 +2,7 @@ import { Notice, Platform, Plugin, type Workspace, type WorkspaceLeaf } from "ob
 import { h } from "preact";
 import { loadPluginDataOrLegacy } from "../../shared/src/legacy-data.ts";
 import { openInNotePane, openListView } from "../../shared/src/list-pane.ts";
+import { trackInteractionWindows } from "../../shared/src/modal-window.ts";
 import { installTaskHeaders } from "./header/extension";
 import { installSubCards } from "./header/sub-cards";
 import { installLinkInsert } from "./obsidian/link-insert";
@@ -66,6 +67,8 @@ export default class PkmTaskPlugin extends Plugin {
 
 	override async onload(): Promise<void> {
 		await this.loadSettings();
+		// ダイアログを、押したウィンドウ（別ウィンドウを含む）に出す
+		trackInteractionWindows(this, this.app);
 		const store = new TaskStore(this.app);
 		this.store = store;
 		const report = (message: string, error?: unknown) => {

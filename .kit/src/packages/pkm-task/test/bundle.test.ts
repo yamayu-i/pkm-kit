@@ -66,6 +66,7 @@ function obsidianMock(leaves: LeafLike[] = []) {
 			return id;
 		}
 		registerEvent() {}
+		registerDomEvent() {}
 		registerView(type: string, creator: (leaf: unknown) => { getViewType(): string; getDisplayText(): string; getIcon(): string }) {
 			views.push(type);
 			creators.set(type, creator);
