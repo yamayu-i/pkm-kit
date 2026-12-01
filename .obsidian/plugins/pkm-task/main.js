@@ -377,6 +377,54 @@ function notePaneLeaf(workspace, options) {
   return workspace.getLeaf("tab");
 }
 
+// ../shared/src/modal-window.ts
+var FOCUS_WAIT_MAX = 200;
+var FOCUS_WAIT_STEP = 10;
+var INTERACTION_FRESH = 1e3;
+async function focusBeforeOpen(target, deps) {
+  if (target === null || deps.active() === target) return;
+  deps.focus(target);
+  const start = deps.now();
+  while (deps.active() !== target && deps.now() - start < FOCUS_WAIT_MAX) await deps.wait(FOCUS_WAIT_STEP);
+}
+var InteractionWindow = class {
+  last = null;
+  note(win, at) {
+    this.last = { win, at };
+  }
+  target(now) {
+    return this.last && now - this.last.at <= INTERACTION_FRESH ? this.last.win : null;
+  }
+};
+var interactions = new InteractionWindow();
+function trackInteractionWindows(plugin, app) {
+  const watched = /* @__PURE__ */ new WeakSet();
+  const watch = (win) => {
+    if (watched.has(win)) return;
+    watched.add(win);
+    const note = () => interactions.note(win, Date.now());
+    plugin.registerDomEvent(win.document, "pointerdown", note, { capture: true });
+    plugin.registerDomEvent(win.document, "keydown", note, { capture: true });
+  };
+  watch(window);
+  app.workspace.iterateAllLeaves((leaf) => {
+    const win = leaf.view?.containerEl?.win;
+    if (win) watch(win);
+  });
+  plugin.registerEvent(app.workspace.on("window-open", (_w, win) => watch(win)));
+}
+function openInInteractionWindow(modal) {
+  const open = modal.open.bind(modal);
+  modal.open = () => {
+    void focusBeforeOpen(interactions.target(Date.now()), {
+      active: () => activeWindow,
+      focus: (win) => win.focus(),
+      wait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
+      now: () => Date.now()
+    }).then(open);
+  };
+}
+
 // src/header/extension.ts
 var import_obsidian12 = require("obsidian");
 
@@ -3935,6 +3983,7 @@ var PreactModal = class extends import_obsidian2.Modal {
     this.title = title;
     this.view = view;
     registerCloseKey(this);
+    openInInteractionWindow(this);
   }
   title;
   view;
@@ -3963,6 +4012,7 @@ var BoardIssueModal = class extends import_obsidian2.SuggestModal {
     this.items = items;
     this.onChoose = onChoose;
     registerCloseKey(this);
+    openInInteractionWindow(this);
     this.setPlaceholder("Search issues and sub-issues, or type a summary to create one");
   }
   items;
@@ -3984,6 +4034,7 @@ var MemberSuggestModal = class extends import_obsidian2.SuggestModal {
     this.members = members;
     this.onChoose = onChoose;
     registerCloseKey(this);
+    openInInteractionWindow(this);
     this.setPlaceholder("Search delegates by @alias, nickname or name, or type a name to create one");
   }
   members;
@@ -12422,6 +12473,7 @@ var PkmTaskPlugin = class extends import_obsidian35.Plugin {
   taskSettings = { ...DEFAULT_SETTINGS };
   async onload() {
     await this.loadSettings();
+    trackInteractionWindows(this, this.app);
     const store = new TaskStore(this.app);
     this.store = store;
     const report = (message, error) => {
