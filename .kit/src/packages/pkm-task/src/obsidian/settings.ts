@@ -21,7 +21,7 @@ export interface TaskSettings {
 	pausedTasks: string[];
 	/** 締めの猶予（時。0〜6）。0 時からこの時刻までは、締めていない前日のボードを Close board で締める（ADR-0226） */
 	closingGraceHour: number;
-	/** 1 日に使える時間（分。平日と土日）。Projects の負荷の行で、見積もりの合計と比べる（ADR-0231） */
+	/** 1 日に使える時間（分。平日と土日）。Planner の負荷の行で、見積もりの合計と比べる（ADR-0231） */
 	capacity: Capacity;
 }
 
@@ -98,7 +98,7 @@ export class TaskSettingTab extends PluginSettingTab {
 		] as const) {
 			new Setting(this.containerEl)
 				.setName(name)
-				.setDesc("Projects の負荷の行で、見積もりの合計と比べる時間です（例: 6h、4h30m、0）")
+				.setDesc("Planner の負荷の行で、見積もりの合計と比べる時間です（例: 6h、4h30m、0）")
 				.addText((t) =>
 					t.setValue(formatMinutes(this.settings.capacity[key])).onChange(async (v) => {
 						const minutes = parseDurationInput(v);

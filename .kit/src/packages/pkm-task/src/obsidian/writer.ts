@@ -282,12 +282,14 @@ export class TaskWriter {
 	}
 
 	/** サブを足す（ADR-0142）。summaries の順に末尾へ。作ったサブの合成キーを返す */
-	async createSubs(parentId: string, summaries: string[]): Promise<string[]> {
+	async createSubs(parentId: string, summaries: string[], period: { start: LocalDate; end: LocalDate } | null = null): Promise<string[]> {
 		const issue = this.store.index.issues.get(parentId);
 		if (!issue) throw new Error(`issue がありません: ${parentId}`);
 		if (summaries.length === 0) return [];
 		const calendar = subsWithCalendarError(issue);
 		if (calendar) throw new Error(calendar);
+		// 期間を入れて作る（Planner の Make project。ADR-0273）。期間の規則（ADR-0210）は書く前に確かめる
+		if (period !== null) this.assertSubPeriod(issue.id, null, period);
 		const created = localDateTime();
 		let keys: string[] = [];
 		await this.app.vault.process(this.file(issue.path), (text) => {
@@ -296,7 +298,7 @@ export class TaskWriter {
 			const subs = summaries.map((summary) => {
 				const id = newSubId(taken);
 				taken.push(id);
-				return newSubIssueInput({ summary }, id, created);
+				return newSubIssueInput({ summary, ...(period ?? {}) }, id, created);
 			});
 			this.assertSubs([...existing, ...subs], subs.map((s) => s.id));
 			keys = subs.map((s) => subKey(issue.id, s.id));

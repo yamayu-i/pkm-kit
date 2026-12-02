@@ -2,14 +2,16 @@ import { Menu } from "obsidian";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { addDays, formatShortDate, localToday, type LocalDate } from "../core/dates";
 import { formatMinutes } from "../core/format";
-import { columnLoad, dayLoad, loadLabel, needsBudget, needsEstimate, SIZES, type Capacity, type LoadItem } from "../core/projects";
+import { duePatch, scheduledPatch } from "../core/actions";
+import { columnLoad, dayLoad, loadLabel, needsBudget, needsEstimate, pastDeadline, SIZES, type Capacity, type LoadItem } from "../core/projects";
 import type { Issue } from "../core/schema";
 import { subKey, type SubIssue } from "../core/sub-issue";
-import { arrowMidpoint, canConnect, dateAtX, incomingOf, periodBarOf, roundedPath, routeArrows, dayOffset, dependencyArrows, dragBar, timelineColumns, timelineRange, timelineToggle, DAY_PX, type DragMode, type TimelineScale, type TimelineSub } from "../core/timeline";
+import { arrowMidpoint, calendarDateError, canConnect, dateAtX, incomingOf, markChoices, markDate, needsDeadlineConfirm, periodBarOf, roundedPath, routeArrows, dayOffset, dependencyArrows, dragBar, timelineColumns, timelineRange, timelineToggle, DAY_PX, MARK_FIELD, MARK_LABEL, type DragMode, type MarkKind, type TimelineScale, type TimelineSub } from "../core/timeline";
 import type { TaskContext } from "../obsidian/context";
 import { editEstimate, saveIssue } from "../obsidian/issue-editors";
 import { openSubEditor } from "../obsidian/sub-editor";
 import { canEditSubPeriod, periodInInboxMessage, subPeriodError } from "../core/project-periods";
+import { confirmDeadline, confirmMakeProject } from "../obsidian/planner-confirm";
 import { ScrollRail } from "../ui/ScrollRail";
 import { Segmented } from "../ui/Segmented";
 import { StatusIcon } from "../ui/StatusIcon";
@@ -27,10 +29,36 @@ const ROW = 36;
 const HANDLE = 8;
 
 /**
- * 図の行（ADR-0231）。Project の行（題・期間をまとめた棒・期限の印。読むだけ）とサブの行。
- * 親の画面はサブの行だけ、Projects は Project の行とその下のサブの行を並べる
+ * 図の行（ADR-0231, 0273）。Project の行（題・期間をまとめた棒・期限の印）、サブの行、単発の issue の行（期限と Calendar の印）、枠の見出しの行。
+ * 親の画面はサブの行だけ、Planner は枠の見出しの下に Project の行とそのサブの行、単発の行を並べる。
+ * 枠の見出しは toggle を渡すと押して開閉でき（Undated）、empty なら「No items」を出す
  */
-export type ChartRow = { kind: "project"; issue: Issue; subs: SubIssue[] } | { kind: "sub"; sub: SubIssue };
+export type ChartRow =
+	| { kind: "project"; issue: Issue; subs: SubIssue[] }
+	| { kind: "sub"; sub: SubIssue }
+	| { kind: "single"; issue: Issue }
+	| { kind: "section"; key: string; label: string; count: number; empty?: boolean; toggle?: { open: boolean; onToggle: () => void } };
+
+/** Project と単発の行の期限・Calendar の印をドラッグ・矢印キーで動かしている最中（ADR-0273）。keyboard は Enter で保存する */
+interface MarkDrag {
+	id: string;
+	kind: MarkKind;
+	date: LocalDate;
+	x0: number;
+	delta: number;
+	keyboard: boolean;
+}
+
+/** Project と単発の行の、印のない所を押している最中（ADR-0273）。離したときに動いていなければ日付のメニュー、単発で動いていれば Make project */
+interface RowPress {
+	id: string;
+	date: LocalDate;
+	x0: number;
+	delta: number;
+}
+
+/** 移った行（単発の Calendar の日を入れた・消した）を強調する時間（ms） */
+const FLASH_MS = 1600;
 
 interface Drag {
 	key: string;
@@ -62,8 +90,8 @@ export function SubTimeline(props: { ctx: TaskContext; subs: SubIssue[]; scale: 
 
 /**
  * ガントチャートの部品（ADR-0143, 0163, 0231）。期間はドラッグで直し、指を離したときに 1 回だけ保存する。
- * load を渡すと、日の列の見出しの下に負荷の行を出す（Projects）。onSubLabel はサブの題を押したとき（既定は下部のカードを出す）
- * stickyScrollbar を渡すと、横のスクロールバーを図の下端ではなく、図の下が画面の外にあるあいだは画面の下端に固定して出す（Projects）
+ * load を渡すと、日の列の見出しの下に負荷の行を出す（Planner）。onSubLabel はサブの題を押したとき（既定は下部のカードを出す）
+ * stickyScrollbar を渡すと、横のスクロールバーを図の下端ではなく、図の下が画面の外にあるあいだは画面の下端に固定して出す（Planner）
  */
 export function TimelineChart(props: {
 	ctx: TaskContext;
@@ -80,10 +108,10 @@ export function TimelineChart(props: {
 	const subs = rows.flatMap((r) => (r.kind === "sub" ? [r.sub] : []));
 	const today = localToday();
 	const px = DAY_PX[scale];
-	// 範囲は、サブの日付と、Project の期限を含める
+	// 範囲は、サブの日付と、Project・単発の期限と Calendar の日を含める
 	const dues: TimelineSub[] = rows.flatMap((r) => {
-		if (r.kind !== "project") return [];
-		return [r.issue.deadline, r.issue.softDeadline].flatMap((d) => (d ? [{ id: r.issue.id, start: null, end: null, scheduled: d, dependsOn: [] }] : []));
+		if (r.kind !== "project" && r.kind !== "single") return [];
+		return [r.issue.deadline, r.issue.softDeadline, r.kind === "single" ? r.issue.scheduled : null].flatMap((d) => (d ? [{ id: r.issue.id, start: null, end: null, scheduled: d, dependsOn: [] }] : []));
 	});
 	const range = timelineRange([...subs.map(chartSub), ...dues], today, scale);
 	const cols = timelineColumns(range, scale);
@@ -114,7 +142,7 @@ export function TimelineChart(props: {
 	const index = ctx.store.index;
 	const lockOf = (parentId: string) => (canEditSubPeriod(index.issues.get(parentId), index.planned(parentId), today) ? null : periodInInboxMessage(parentId));
 	const parents = [...new Set(subs.map((s) => s.parent))];
-	// 親の画面（親が 1 つ）では、理由を図の上に出しておく。Projects では動かそうとしたときだけ出す
+	// 親の画面（親が 1 つ）では、理由を図の上に出しておく。Planner では動かそうとしたときだけ出す
 	const fixedLock = parents.length === 1 && !rows.some((r) => r.kind === "project") ? lockOf(parents[0]!) : null;
 	const [notice, setNotice] = useState<string | null>(null);
 	const save = (sub: SubIssue, next: { start: LocalDate; end: LocalDate }) => {
@@ -274,6 +302,156 @@ export function TimelineChart(props: {
 		}
 		m.showAtMouseEvent(e);
 	};
+	// ---------- Project と単発の行の期限・Calendar の印（ADR-0273） ----------
+	const [markDrag, setMarkDrag] = useState<MarkDrag | null>(null);
+	const [press, setPress] = useState<RowPress | null>(null);
+	// 移った行（単発に Calendar の日を入れた・消した）。移った先の題を一瞬強調し、画面に入れる
+	const [flash, setFlash] = useState<string | null>(null);
+	useEffect(() => {
+		if (flash === null) return;
+		labels.current?.querySelector(".vt-timeline-label.is-flash")?.scrollIntoView({ block: "nearest" });
+		const t = window.setTimeout(() => setFlash(null), FLASH_MS);
+		return () => window.clearTimeout(t);
+	}, [flash]);
+	const writeMark = async (issue: Issue, kind: MarkKind, date: LocalDate | null) => {
+		if (kind === "calendar" && date !== null) {
+			const error = calendarDateError(date, today);
+			if (error) return setNotice(error);
+		}
+		if (kind === "deadline" && issue.deadline !== null && needsDeadlineConfirm(issue.deadline, date) && !(await confirmDeadline(ctx, issue.summary, issue.deadline, date))) return;
+		setNotice(null);
+		const patch = kind === "calendar" ? scheduledPatch(issue, date) : duePatch(issue, MARK_FIELD[kind], date);
+		try {
+			await ctx.writer.update(issue.path, patch);
+			// Calendar の日を入れる・消すと、Next と Calendar の枠を移る
+			if (kind === "calendar" && (issue.scheduled === null) !== (date === null)) setFlash(issue.id);
+		} catch (e) {
+			ctx.report(`${MARK_LABEL[kind]} を保存できませんでした`, e);
+		}
+	};
+	const shownMark = (issue: Issue, kind: MarkKind): LocalDate | null => {
+		const date = markDate(issue, kind);
+		return date !== null && markDrag && markDrag.id === issue.id && markDrag.kind === kind ? addDays(markDrag.date, markDrag.delta) : date;
+	};
+	// 日の列を押したときのメニュー: まだ印のない種類から選ぶ。押しただけでは書かない（誤タップで書かない）
+	const dayMenu = (e: MouseEvent, issue: Issue, date: LocalDate, project: boolean) => {
+		const kinds = markChoices(issue, project);
+		if (kinds.length === 0) return setNotice("期限と Calendar の印は、ドラッグで動かすか、印を押して消します");
+		const m = new Menu();
+		for (const kind of kinds) {
+			m.addItem((item) => {
+				item.setTitle(`${MARK_LABEL[kind]} ${formatShortDate(date)}${kind === "calendar" ? " (leaves Next)" : ""}`)
+					.setIcon(kind === "calendar" ? "calendar-check" : "flag")
+					.onClick(() => void writeMark(issue, kind, date));
+				if (kind === "calendar" && calendarDateError(date, today) !== null) item.setDisabled(true);
+			});
+		}
+		m.showAtMouseEvent(e);
+	};
+	const markMenu = (e: MouseEvent, issue: Issue, kind: MarkKind) => {
+		e.preventDefault();
+		e.stopPropagation();
+		const m = new Menu();
+		m.addItem((item) => item.setTitle(`Remove ${MARK_LABEL[kind]}`).setIcon("x").onClick(() => void writeMark(issue, kind, null)));
+		m.addItem((item) => item.setTitle("Open issue").setIcon("file-text").onClick(() => void ctx.openPath(issue.path)));
+		m.showAtMouseEvent(e);
+	};
+	const startMark = (e: PointerEvent, issue: Issue, kind: MarkKind) => {
+		const date = markDate(issue, kind);
+		if (date === null || e.button !== 0) return;
+		e.preventDefault();
+		e.stopPropagation();
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		setMarkDrag({ id: issue.id, kind, date, x0: e.clientX, delta: 0, keyboard: false });
+	};
+	const moveMark = (e: PointerEvent) => {
+		if (!markDrag || markDrag.keyboard) return;
+		const delta = Math.round((e.clientX - markDrag.x0) / px);
+		if (delta !== markDrag.delta) setMarkDrag({ ...markDrag, delta });
+	};
+	const endMark = (e: PointerEvent, issue: Issue) => {
+		if (!markDrag || markDrag.keyboard) return;
+		const d = markDrag;
+		setMarkDrag(null);
+		e.stopPropagation();
+		// 動かさずに離したら、印のメニュー（Remove）
+		if (d.delta === 0) return markMenu(e, issue, d.kind);
+		void writeMark(issue, d.kind, addDays(d.date, d.delta));
+	};
+	// 印のキーボード: 左右の矢印キーで 1 日ずつ動かし、Enter で保存、Escape で戻す。Delete で消す
+	const markKey = (e: KeyboardEvent, issue: Issue, kind: MarkKind) => {
+		const date = markDate(issue, kind);
+		if (date === null) return;
+		const pending = markDrag && markDrag.keyboard && markDrag.id === issue.id && markDrag.kind === kind ? markDrag : null;
+		if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+			e.preventDefault();
+			const step = e.key === "ArrowLeft" ? -1 : 1;
+			setMarkDrag({ id: issue.id, kind, date, x0: 0, delta: (pending?.delta ?? 0) + step, keyboard: true });
+		} else if (e.key === "Enter") {
+			e.preventDefault();
+			setMarkDrag(null);
+			if (pending && pending.delta !== 0) void writeMark(issue, kind, addDays(date, pending.delta));
+		} else if (e.key === "Escape") {
+			setMarkDrag(null);
+		} else if (e.key === "Delete" || e.key === "Backspace") {
+			e.preventDefault();
+			setMarkDrag(null);
+			void writeMark(issue, kind, null);
+		}
+	};
+	const markProps = (issue: Issue, kind: MarkKind) => ({
+		tabIndex: 0,
+		role: "button" as const,
+		"aria-label": `${issue.summary}: ${MARK_LABEL[kind]} ${formatShortDate(shownMark(issue, kind)!)}. Drag or use arrow keys and Enter to move. Press Delete to remove`,
+		title: `${MARK_LABEL[kind]} ${formatShortDate(shownMark(issue, kind)!)}\nDrag to move. Click to remove`,
+		onPointerDown: (e: PointerEvent) => startMark(e, issue, kind),
+		onPointerMove: moveMark,
+		onPointerUp: (e: PointerEvent) => endMark(e, issue),
+		onPointerCancel: () => setMarkDrag(null),
+		onKeyDown: (e: KeyboardEvent) => markKey(e, issue, kind),
+		onBlur: () => setMarkDrag((d) => (d && d.keyboard && d.id === issue.id && d.kind === kind ? null : d)),
+		onContextMenu: (e: MouseEvent) => markMenu(e, issue, kind),
+		onClick: (e: MouseEvent) => e.stopPropagation(),
+	});
+	// 行の印のない所: 押して離したら日付のメニュー。単発の行でドラッグしたら Make project（期間を持てるのはサブだけ）
+	const rowDate = (e: PointerEvent) => {
+		const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		return dateAtX(range, e.clientX - rect.left, scale);
+	};
+	const startPress = (e: PointerEvent, issue: Issue) => {
+		if (e.button !== 0) return;
+		// スクロールの指は奪わない（pointercancel で取りやめる）。マウスのときだけ捕まえる
+		if (e.pointerType === "mouse") (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		setPress({ id: issue.id, date: rowDate(e), x0: e.clientX, delta: 0 });
+	};
+	const movePress = (e: PointerEvent) => {
+		if (!press) return;
+		const delta = Math.round((e.clientX - press.x0) / px);
+		if (delta !== press.delta) setPress({ ...press, delta });
+	};
+	const endPress = (e: PointerEvent, issue: Issue, project: boolean) => {
+		if (!press || press.id !== issue.id) return;
+		const p = press;
+		setPress(null);
+		if (p.delta === 0) return dayMenu(e, issue, p.date, project);
+		if (project) return;
+		if (issue.scheduled !== null) return setNotice("Calendar の issue は Project にできません。先に Calendar の日を外してください");
+		const other = addDays(p.date, p.delta);
+		const [start, end] = p.date <= other ? [p.date, other] : [other, p.date];
+		void (async () => {
+			if (!(await confirmMakeProject(ctx, issue.summary, start, end))) return;
+			setNotice(null);
+			await ctx.writer.createSubs(issue.id, [issue.summary], { start, end });
+		})().catch((err) => ctx.report("Project にできませんでした", err));
+	};
+	const pressProps = (issue: Issue, project: boolean) => ({
+		onPointerDown: (e: PointerEvent) => startPress(e, issue),
+		onPointerMove: movePress,
+		onPointerUp: (e: PointerEvent) => endPress(e, issue, project),
+		onPointerCancel: () => setPress(null),
+	});
+	const planner = rows.some((r) => r.kind === "project" || r.kind === "single");
+
 	const onSubLabel = props.onSubLabel ?? revealSub;
 	const height = rows.length * ROW;
 	const load = props.load ? dayLoad(props.load.items, props.load.capacity) : null;
@@ -298,15 +476,33 @@ export function TimelineChart(props: {
 					</div>
 					{load && <div class="vt-timeline-load-label" title="Estimated hours per column, compared with the time you can use (settings)">Load</div>}
 					{rows.map((row) =>
-						row.kind === "project" ? (
-							<button type="button" class="vt-timeline-label is-project" title={`Open: ${row.issue.summary}`} onClick={() => void ctx.openPath(row.issue.path)}>
-								<span class="vt-badge vt-id">{row.issue.id}</span>
+						row.kind === "section" ? (
+							row.toggle ? (
+								<button type="button" class="vt-timeline-label is-section is-toggle" aria-expanded={row.toggle.open} onClick={row.toggle.onToggle} title={row.toggle.open ? "Hide issues without dates" : "Show issues without dates to set a date"}>
+									<span class="vt-timeline-section-chevron" aria-hidden="true">{row.toggle.open ? "▾" : "▸"}</span>
+									<span class="vt-timeline-label-text">{row.label}</span>
+									<span class="vt-count">{row.count}</span>
+								</button>
+							) : (
+								<div class="vt-timeline-label is-section" role="heading" aria-level={3}>
+									<span class="vt-timeline-label-text">{row.label}</span>
+									<span class="vt-count">{row.count}</span>
+								</div>
+							)
+						) : row.kind === "project" || row.kind === "single" ? (
+							<button
+								type="button"
+								class={`vt-timeline-label ${row.kind === "project" ? "is-project" : "is-single"}${row.issue.id === flash ? " is-flash" : ""}`}
+								title={`Open: ${row.issue.summary}`}
+								onClick={() => void ctx.openPath(row.issue.path)}
+							>
+								<span class={`vt-badge vt-id vt-status-${row.issue.status}`}>{row.issue.id}</span>
 								<span class="vt-timeline-label-text">{row.issue.summary}</span>
 							</button>
 						) : (
 							<button
 								type="button"
-								class={`vt-timeline-label${row.sub.status === "closed" || row.sub.status === "canceled" ? " is-done" : ""}${row.sub.key === target ? " is-target" : ""}${rows.some((r) => r.kind === "project") ? " is-child" : ""}`}
+								class={`vt-timeline-label${row.sub.status === "closed" || row.sub.status === "canceled" ? " is-done" : ""}${row.sub.key === target ? " is-target" : ""}${planner ? " is-child" : ""}`}
 								title={`Open: ${row.sub.summary}`}
 								onClick={() => onSubLabel(row.sub)}
 							>
@@ -335,7 +531,7 @@ export function TimelineChart(props: {
 									{cols.map((c) => {
 										const v = columnLoad(load, c.date, c.span, props.load!.capacity);
 										const text = loadLabel(v.minutes, v.unknown);
-										const tip = `Estimated ${formatMinutes(v.minutes)} / available ${formatMinutes(v.capacity)}${v.over ? " (over)" : ""}${v.unknown > 0 ? `\n${v.unknown} sub-issue(s) without an estimate` : ""}`;
+										const tip = `Estimated ${formatMinutes(v.minutes)} / available ${formatMinutes(v.capacity)}${v.over ? " (over)" : ""}${v.unknown > 0 ? `\n${v.unknown} item(s) without an estimate` : ""}`;
 										return (
 											<div class={`vt-timeline-load-cell${v.over ? " is-over" : ""}`} style={{ left: `${xOf(c.date)}px`, width: `${c.span * px}px` }} title={tip}>
 												{text}
@@ -415,10 +611,44 @@ export function TimelineChart(props: {
 									})()}
 								<div class="vt-timeline-today" style={{ left: `${xOf(today) + px / 2}px` }} aria-hidden="true" />
 								{rows.map((row, i) => {
+									if (row.kind === "section")
+										return (
+											<div class="vt-timeline-row is-section" style={{ top: `${i * ROW}px` }}>
+												{row.empty && <span class="vt-timeline-none">No items</span>}
+											</div>
+										);
+									if (row.kind === "single") {
+										const issue = row.issue;
+										const marks = (["soft", "deadline"] as const).flatMap((kind) => {
+											const date = shownMark(issue, kind);
+											return date === null ? [] : [{ kind, date }];
+										});
+										const calendar = shownMark(issue, "calendar");
+										return (
+											<div class="vt-timeline-row is-single" style={{ top: `${i * ROW}px` }} title="Click a day to set Calendar or a deadline" {...pressProps(issue, false)}>
+												{calendar === null && marks.length === 0 && <span class="vt-timeline-none">No dates</span>}
+												{calendar !== null && (
+													<div
+														class={`vt-timeline-calendar vt-status-${issue.status}${markDrag?.id === issue.id && markDrag.kind === "calendar" ? " is-dragging" : ""}`}
+														style={{ left: `${xOf(calendar) + px / 2 - CALENDAR_HIT / 2}px` }}
+														{...markProps(issue, "calendar")}
+													/>
+												)}
+												{marks.map((m) => (
+													<span class={`vt-timeline-due is-${m.kind === "soft" ? "soft" : "hard"} is-editable${markDrag?.id === issue.id && markDrag.kind === m.kind ? " is-dragging" : ""}`} style={{ left: `${xOf(m.date) + px / 2}px` }} {...markProps(issue, m.kind)} />
+												))}
+											</div>
+										);
+									}
 									if (row.kind === "project")
 										return (
 											<ProjectRow
 												issue={row.issue}
+												marks={(["soft", "deadline"] as const).flatMap((kind) => {
+													const date = shownMark(row.issue, kind);
+													return date === null ? [] : [{ kind, date, dragging: markDrag?.id === row.issue.id && markDrag.kind === kind, props: markProps(row.issue, kind) }];
+												})}
+												press={pressProps(row.issue, true)}
 												subs={row.subs.map((s) => {
 													// Calendar のサブは、その 1 日としてまとめの棒に含める（ADR-0255）
 													const day = shownCalendar(s);
@@ -439,6 +669,8 @@ export function TimelineChart(props: {
 									const period = bar ? `${formatShortDate(bar.start)} – ${formatShortDate(bar.end)}` : "";
 									const calendar = shownCalendar(sub);
 									const nothing = !bar && calendar === null;
+									const parentIssue = index.issues.get(sub.parent);
+									const past = parentIssue !== undefined && pastDeadline(sub, parentIssue);
 									const key = sub.key;
 									const rowTitle = bar ? undefined : calendar !== null ? "Calendar date: drag to move. Right-click or press C to make it a 1-day period" : "Click a day to set the period";
 									return (
@@ -500,10 +732,20 @@ export function TimelineChart(props: {
 													)}
 												</div>
 											)}
-											{bar && needsEstimate(sub, today) && (
-												<button type="button" class="vt-timeline-estimate" style={{ left: `${left + barWidth + 16}px` }} title="No estimate: choose a size" onClick={(e) => pickSize(e, sub)}>
-													Estimate
-												</button>
+											{(bar || calendar !== null) && (needsEstimate(sub, today) || (planner && past)) && (
+												<div class="vt-timeline-after" style={{ left: `${bar ? left + barWidth + 16 : xOf(calendar!) + px / 2 + CALENDAR_HIT / 2 + 8}px` }}>
+													{bar && needsEstimate(sub, today) && (
+														<button type="button" class="vt-timeline-estimate" title="No estimate: choose a size" onClick={(e) => pickSize(e, sub)}>
+															Estimate
+														</button>
+													)}
+													{/* 親の deadline を越えるサブ（ADR-0273）。止めずに知らせる */}
+													{planner && past && (
+														<span class="vt-badge vt-timeline-past" title={`Ends after the project's deadline${parentIssue?.deadline ? ` (${formatShortDate(parentIssue.deadline)})` : ""}`}>
+															Past deadline
+														</span>
+													)}
+												</div>
 											)}
 										</div>
 									);
@@ -520,21 +762,29 @@ export function TimelineChart(props: {
 	);
 }
 
-/** Project の行（ADR-0231）: 出しているサブの期間をまとめた棒と、親の期限の印。読むだけ */
-/** onBudget があれば、親に estimated がなく近いうちの見積もりのないサブがあるので、期間の棒の右に「Budget」の印を出す */
-function ProjectRow(props: { issue: Issue; subs: ({ start: LocalDate; end: LocalDate } | null)[]; top: number; xOf: (d: LocalDate) => number; px: number; onBudget: (() => void) | null }) {
-	const { issue, xOf, px } = props;
+/**
+ * Project の行（ADR-0231, 0273）: 出しているサブの期間をまとめた棒（読むだけ）と、親の期限の印。
+ * 印はドラッグで動かし、押すと Remove のメニュー。印のない所（まとめの棒の上も）を押すと、その日で入れる種類のメニュー（press）
+ * onBudget があれば、親に estimated がなく近いうちの見積もりのないサブがあるので、期間の棒の右に「Budget」の印を出す
+ */
+function ProjectRow(props: {
+	issue: Issue;
+	subs: ({ start: LocalDate; end: LocalDate } | null)[];
+	marks: { kind: "soft" | "deadline"; date: LocalDate; dragging: boolean; props: Record<string, unknown> }[];
+	press: Record<string, unknown>;
+	top: number;
+	xOf: (d: LocalDate) => number;
+	px: number;
+	onBudget: (() => void) | null;
+}) {
+	const { xOf, px } = props;
 	const bars = props.subs.filter((b): b is { start: LocalDate; end: LocalDate } => b !== null);
 	const span = bars.length > 0 ? { start: bars.map((b) => b.start).reduce((a, b) => (b < a ? b : a)), end: bars.map((b) => b.end).reduce((a, b) => (b > a ? b : a)) } : null;
-	const marks = [
-		issue.softDeadline ? { date: issue.softDeadline, kind: "soft", label: `Soft deadline ${formatShortDate(issue.softDeadline)}` } : null,
-		issue.deadline ? { date: issue.deadline, kind: "hard", label: `Deadline ${formatShortDate(issue.deadline)}` } : null,
-	].filter((m) => m !== null);
 	return (
-		<div class="vt-timeline-row is-project" style={{ top: `${props.top}px` }}>
+		<div class="vt-timeline-row is-project" style={{ top: `${props.top}px` }} title="Click a day to set a deadline" {...props.press}>
 			{span && <div class="vt-timeline-span" style={{ left: `${xOf(span.start)}px`, width: `${xOf(span.end) - xOf(span.start) + px}px` }} title={`${formatShortDate(span.start)} – ${formatShortDate(span.end)}`} />}
-			{marks.map((m) => (
-				<span class={`vt-timeline-due is-${m.kind}`} style={{ left: `${xOf(m.date) + px / 2}px` }} title={m.label} />
+			{props.marks.map((m) => (
+				<span class={`vt-timeline-due is-${m.kind === "soft" ? "soft" : "hard"} is-editable${m.dragging ? " is-dragging" : ""}`} style={{ left: `${xOf(m.date) + px / 2}px` }} {...m.props} />
 			))}
 			{props.onBudget && (
 				<button
@@ -542,6 +792,8 @@ function ProjectRow(props: { issue: Issue; subs: ({ start: LocalDate; end: Local
 					class="vt-timeline-estimate is-budget"
 					style={{ left: `${span ? xOf(span.end) + px + 16 : 4}px` }}
 					title="No estimated for this project: enter the budget for its sub-issues"
+					onPointerDown={(e) => e.stopPropagation()}
+					onPointerUp={(e) => e.stopPropagation()}
 					onClick={props.onBudget}
 				>
 					Budget

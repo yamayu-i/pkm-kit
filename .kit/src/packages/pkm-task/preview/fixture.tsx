@@ -25,7 +25,7 @@ import { PresetListView } from "../src/views/PresetListView";
 import { MemberListView } from "../src/views/MemberListView";
 import { OrganizeView } from "../src/views/OrganizeView";
 import { RoutineListView } from "../src/views/RoutineListView";
-import { ProjectsView } from "../src/views/ProjectsView";
+import { PlannerView } from "../src/views/PlannerView";
 import { ScheduledView } from "../src/views/ScheduledView";
 import { SomedayView } from "../src/views/SomedayView";
 
@@ -110,8 +110,12 @@ const { data } = collectVault({
 				sub("pppppp", `summary: "構成を決める"\nstatus: open\nstart: ${t}\nend: ${addDays(t, 1)}\nestimated: 240\n`),
 				sub("qqqqqq", `summary: "スライドを書く"\nstatus: open\nstart: ${addDays(t, 2)}\nend: ${addDays(t, 6)}\ndepends_on: [pppppp]\n`),
 				sub("rrrrrr", `summary: "リハーサル"\nstatus: open\nstart: ${addDays(t, 9)}\nend: ${addDays(t, 10)}\ndepends_on: [qqqqqq]\n`),
+				// 親の deadline を越えるサブ（ADR-0273）: Planner で Past deadline の印が出る
+				sub("ssssss", `summary: "質疑の回答をまとめる"\nstatus: open\nstart: ${addDays(t, 11)}\nend: ${addDays(t, 14)}\nestimated: 60\n`),
 			].join("\n")}`,
 		),
+		// Planner の Undated（ADR-0273）: 日付も見積もりもない Next の単発
+		issue("i-19", { summary: "傘を買う", clarified: true }),
 		// Pick のサブ（ADR-0150）: 親は行に出さず、小さい見出しの下にサブを並べる
 		issue(
 			"i-18",
@@ -173,7 +177,7 @@ export const VIEWS: Record<string, FunctionComponent<{ ctx: never }>> = {
 	inbox: InboxView,
 	organize: OrganizeView,
 	scheduled: ScheduledView,
-	projects: ProjectsView,
+	projects: PlannerView,
 	someday: SomedayView,
 	routines: RoutineListView,
 	labels: LabelManagerView,

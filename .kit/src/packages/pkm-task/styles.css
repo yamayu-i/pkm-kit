@@ -4477,8 +4477,50 @@ body.is-mobile .vt-toast {
 	padding-left: 20px;
 }
 
-.vt-timeline-row.is-project {
-	pointer-events: none;
+/* Project と単発の行（ADR-0273）: 日を押すと、その日で入れる種類のメニュー */
+.vt-timeline-row.is-project,
+.vt-timeline-row.is-single {
+	cursor: copy;
+}
+
+/* 枠の見出し（Next・Undated・Calendar。ADR-0273） */
+.vt-timeline-label.is-section {
+	gap: 8px;
+	cursor: default;
+	background: var(--vt-surface-container-high);
+	color: var(--vt-on-surface-variant);
+	font-size: var(--vt-type-label-medium-size);
+	font-weight: var(--vt-weight-semibold);
+}
+
+.vt-timeline-label.is-section.is-toggle {
+	cursor: pointer;
+}
+
+.vt-timeline-label.is-section.is-toggle:hover {
+	background-image: linear-gradient(var(--vt-state-hover), var(--vt-state-hover));
+}
+
+.vt-timeline-section-chevron {
+	flex: none;
+	width: 12px;
+}
+
+.vt-timeline-row.is-section {
+	background: var(--vt-surface-container-high);
+}
+
+.vt-timeline-label.is-single .vt-badge {
+	flex: none;
+	height: 20px;
+	padding: 0 4px;
+}
+
+/* Calendar の日を入れた・消した単発が、移った先の枠で一瞬目立つ */
+.vt-timeline-label.is-flash {
+	background: var(--vt-secondary-container);
+	color: var(--vt-on-secondary-container);
+	transition: background-color var(--vt-duration-short3) var(--vt-easing-standard);
 }
 
 /* Project の期間をまとめた棒（読むだけ）と、親の期限の印 */
@@ -4507,6 +4549,63 @@ body.is-mobile .vt-toast {
 
 .vt-timeline-due.is-soft {
 	background: var(--vt-amber);
+}
+
+/* 動かせる期限の印（ADR-0273）。押せる幅を 24px にし、線は ::before で真ん中に細く描く */
+.vt-timeline-due.is-editable {
+	width: 24px;
+	background: transparent;
+	cursor: grab;
+	touch-action: none;
+}
+
+.vt-timeline-due.is-editable::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 50%;
+	width: 4px;
+	transform: translateX(-50%);
+	border-radius: var(--vt-radius-full);
+	background: var(--vt-red);
+}
+
+.vt-timeline-due.is-editable.is-soft::before {
+	background: var(--vt-amber);
+}
+
+.vt-timeline-due.is-editable:hover,
+.vt-timeline-due.is-editable:focus-visible,
+.vt-timeline-due.is-dragging {
+	outline: var(--vt-border-width-thick) solid var(--vt-focus-ring);
+	outline-offset: 2px;
+}
+
+.vt-timeline-due.is-dragging {
+	cursor: grabbing;
+}
+
+/* 棒の右に並べる印（Estimate・Past deadline） */
+.vt-timeline-after {
+	position: absolute;
+	top: 4px;
+	z-index: 2;
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	pointer-events: auto;
+}
+
+.vt-timeline-after .vt-timeline-estimate {
+	position: static;
+}
+
+/* 親の deadline を越えるサブ（ADR-0273）。止めずに知らせる。色だけで伝えないよう文字も出す */
+.vt-timeline-past {
+	background: var(--vt-red-container);
+	color: var(--vt-on-red-container);
+	white-space: nowrap;
 }
 
 /* 負荷の行: 列ごとの見積もりの合計。使える時間を超えた列は error の面 */

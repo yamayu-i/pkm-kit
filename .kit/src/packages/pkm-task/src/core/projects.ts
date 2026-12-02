@@ -34,30 +34,122 @@ export function projectGroups(index: TaskIndex, showClosed: boolean): ProjectGro
 	const groups: (ProjectGroup & { firstEnd: LocalDate | null })[] = [];
 	for (const issue of index.issues.values()) {
 		if (issue.status === "closed" || issue.status === "canceled" || !index.isProject(issue.id)) continue;
-		const all = index.subs(issue.id);
-		const firstEnd = all.filter((s) => !isDone(s)).reduce<LocalDate | null>((acc, s) => earlier(acc, daysOf(s)?.end ?? null), null);
-		groups.push({ issue, subs: visibleSubs(all, showClosed), closed: all.filter(isDone).length, firstEnd });
+		groups.push(groupOf(index, issue, showClosed));
 	}
 	groups.sort((a, b) => compareNullable(projectDue(a.issue), projectDue(b.issue)) || compareNullable(a.firstEnd, b.firstEnd) || ID_NUM(a.issue.id) - ID_NUM(b.issue.id));
 	return groups.map(({ firstEnd: _, ...g }) => g);
 }
 
+/** Planner の Next の枠の行（ADR-0273）: Project（とそのサブ）か、単発の issue */
+export type PlannerRow = { kind: "project"; group: ProjectGroup } | { kind: "single"; issue: Issue };
+
+/** Planner の枠（ADR-0273）。表示のときに毎回求める */
+export interface PlannerSections {
+	/** Next の Project と、日付か見積もりのある Next の単発。期限 → いちばん早い日付 → ID の順 */
+	next: PlannerRow[];
+	/** 日付も見積もりもない Next の単発（ID の順） */
+	undated: Issue[];
+	/** Calendar の日を持つ単発（日付 → ID の順） */
+	calendar: Issue[];
+	/** Next の Project で隠している closed・canceled のサブの数 */
+	closed: number;
+}
+
 /**
- * 計画表に貼るための箇条書き。Projects と同じ順に、親の題（期限があれば末尾に `(Deadline: 11/30 MON)`）と、
- * その下に閉じていないサブを md の順に `  - 12/04 FRI 題` で並べる。日付はサブの end（Calendar の日だけならその日）で、ないサブは題だけ。
- * 画面の閉じたサブの表示には関係なく、閉じたサブは入れない
+ * Planner に出す Project か（ADR-0273）: Next の Project と、Tickler が先でも閉じていないサブに期間を持つ（計画済みの）Project。
+ * 後者は Tickler の日を迎えると Next として扱われ（ADR-0210）、サブの期間は Tickler の日以降にしか置けないので、計画の対象に入れる
  */
-export function projectListText(index: TaskIndex): string {
-	const lines: string[] = [];
-	for (const g of projectGroups(index, false)) {
-		const due = projectDue(g.issue);
-		lines.push(`- ${g.issue.summary}${due ? ` (Deadline: ${formatShortDate(due)})` : ""}`);
-		for (const s of g.subs) {
-			const end = daysOf(s)?.end;
-			lines.push(`  - ${end ? `${formatShortDate(end)} ` : ""}${s.summary}`);
+export function isPlannerProject(index: TaskIndex, issue: Issue, today: LocalDate): boolean {
+	if (!index.isProject(issue.id)) return false;
+	const list = index.list(issue, today);
+	return list === "next" || (list === "tickler" && index.planned(issue.id));
+}
+
+function groupOf(index: TaskIndex, issue: Issue, showClosed: boolean): ProjectGroup & { firstEnd: LocalDate | null } {
+	const all = index.subs(issue.id);
+	const firstEnd = all.filter((s) => !isDone(s)).reduce<LocalDate | null>((acc, s) => earlier(acc, daysOf(s)?.end ?? null), null);
+	return { issue, subs: visibleSubs(all, showClosed), closed: all.filter(isDone).length, firstEnd };
+}
+
+/** Planner の枠に分ける（ADR-0273）。Inbox・Someday・waiting・delegated・閉じたものと、Tickler 中の単発は出さない */
+export function plannerSections(index: TaskIndex, today: LocalDate, showClosed: boolean): PlannerSections {
+	const next: { row: PlannerRow; due: LocalDate | null; first: LocalDate | null; id: string }[] = [];
+	const undated: Issue[] = [];
+	const calendar: Issue[] = [];
+	let closed = 0;
+	for (const issue of index.issues.values()) {
+		if (index.isProject(issue.id)) {
+			if (!isPlannerProject(index, issue, today)) continue;
+			const { firstEnd, ...group } = groupOf(index, issue, showClosed);
+			closed += group.closed;
+			next.push({ row: { kind: "project", group }, due: projectDue(issue), first: firstEnd, id: issue.id });
+			continue;
+		}
+		const list = index.list(issue, today);
+		if (list === "calendar") calendar.push(issue);
+		else if (list === "next") {
+			if (issue.deadline === null && issue.softDeadline === null && issue.estimated === null) undated.push(issue);
+			else next.push({ row: { kind: "single", issue }, due: projectDue(issue), first: null, id: issue.id });
 		}
 	}
+	next.sort((a, b) => compareNullable(a.due, b.due) || compareNullable(a.first, b.first) || ID_NUM(a.id) - ID_NUM(b.id));
+	undated.sort((a, b) => ID_NUM(a.id) - ID_NUM(b.id));
+	calendar.sort((a, b) => compareNullable(a.scheduled, b.scheduled) || ID_NUM(a.id) - ID_NUM(b.id));
+	return { next: next.map((n) => n.row), undated, calendar, closed };
+}
+
+/** Planner の負荷に数える項目（ADR-0273）: Next の枠の Project のサブ（ADR-0231, 0255）と、Calendar の単発（その日に、その issue の見積もり） */
+export function plannerLoadItems(sections: PlannerSections, index: TaskIndex): LoadItem[] {
+	const groups = sections.next.flatMap((r) => (r.kind === "project" ? [r.group] : []));
+	const singles = sections.calendar.flatMap((i) => (i.scheduled === null ? [] : [{ key: i.id, start: i.scheduled, end: i.scheduled, minutes: i.estimated }]));
+	return [...loadItems(groups, index), ...singles];
+}
+
+/** 親か単発の期限の注記: `(Deadline: 11/30 MON, Soft deadline: 11/28 SAT)`。どちらもなければ空 */
+function dueNote(issue: Pick<Issue, "deadline" | "softDeadline">): string {
+	const parts = [issue.deadline ? `Deadline: ${formatShortDate(issue.deadline)}` : null, issue.softDeadline ? `Soft deadline: ${formatShortDate(issue.softDeadline)}` : null].filter((p) => p !== null);
+	return parts.length > 0 ? ` (${parts.join(", ")})` : "";
+}
+
+/** サブの日付: 期間なら終わりの日に `-` を付ける（その日まで）。Calendar の日はそのまま。なければ空 */
+function subDate(sub: SubIssue): string {
+	if (sub.scheduled !== null) return `${formatShortDate(sub.scheduled)} `;
+	const bar = daysOf(sub);
+	return bar ? `-${formatShortDate(bar.end)} ` : "";
+}
+
+/**
+ * 計画表に貼るための箇条書き（ADR-0273）。Planner と同じ枠と順に、`Next` と `Calendar` の見出しの行の下へ並べる。
+ * 親と Next の単発は期限を末尾に、サブは日付（期間は終わりの日に `-`）を先頭に、Calendar の単発はその日を先頭に付ける。
+ * 中身のない枠は見出しも出さない。画面の閉じたサブの表示には関係なく、閉じたサブは入れない
+ */
+export function plannerListText(index: TaskIndex, today: LocalDate): string {
+	const s = plannerSections(index, today, false);
+	const lines: string[] = [];
+	if (s.next.length > 0 || s.undated.length > 0) {
+		lines.push("Next");
+		for (const row of s.next) {
+			if (row.kind === "single") {
+				lines.push(`- ${row.issue.summary}${dueNote(row.issue)}`);
+				continue;
+			}
+			lines.push(`- ${row.group.issue.summary}${dueNote(row.group.issue)}`);
+			for (const sub of row.group.subs) lines.push(`  - ${subDate(sub)}${sub.summary}`);
+		}
+		for (const issue of s.undated) lines.push(`- ${issue.summary}`);
+	}
+	if (s.calendar.length > 0) {
+		lines.push("Calendar");
+		for (const issue of s.calendar) lines.push(`- ${issue.scheduled ? `${formatShortDate(issue.scheduled)} ` : ""}${issue.summary}`);
+	}
 	return lines.join("\n");
+}
+
+/** 親の deadline を越えるサブ（ADR-0273）: 閉じていないサブの終わり（Calendar ならその日）が、親の deadline より後。止めずに印を出す */
+export function pastDeadline(sub: SubIssue, parent: Pick<Issue, "deadline">): boolean {
+	if (parent.deadline === null || isDone(sub)) return false;
+	const days = daysOf(sub);
+	return days !== null && days.end > parent.deadline;
 }
 
 /** サブに使う見積もり。sub はサブの値、budget は親の予算の割り振り */
