@@ -26,7 +26,7 @@ import { InboxView } from "./views/InboxView";
 import { LabelManagerView } from "./views/LabelManagerView";
 import { MemberListView } from "./views/MemberListView";
 import { PresetListView } from "./views/PresetListView";
-import { ProjectsView } from "./views/ProjectsView";
+import { PlannerView } from "./views/PlannerView";
 import { IssueListView } from "./views/IssueListView";
 import { OrganizeView } from "./views/OrganizeView";
 import { RoutineListView } from "./views/RoutineListView";
@@ -49,7 +49,7 @@ const VIEWS: ViewSpec[] = [
 	{ type: "pkm-task-inbox", title: "Inbox", icon: "inbox", component: InboxView },
 	{ type: "pkm-task-organize", title: "Organize", icon: "layers", component: OrganizeView },
 	{ type: "pkm-task-scheduled", title: "Scheduled", icon: "calendar-range", component: ScheduledView },
-	{ type: "pkm-task-projects", title: "Projects", icon: "chart-gantt", component: ProjectsView },
+	{ type: "pkm-task-projects", title: "Planner", icon: "chart-gantt", component: PlannerView },
 	{ type: "pkm-task-someday", title: "Someday", icon: "cloud", component: SomedayView },
 	{ type: "pkm-task-routines", title: "Routines", icon: "repeat", component: RoutineListView },
 	{ type: "pkm-task-members", title: "Members", icon: "users", component: MemberListView },

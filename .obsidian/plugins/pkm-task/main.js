@@ -3149,6 +3149,21 @@ function arrowMidpoint(points) {
   const [x1, y1] = points[i3] ?? [x0, y0];
   return [(x0 + x1) / 2, (y0 + y1) / 2];
 }
+var MARK_FIELD = { calendar: "scheduled", soft: "soft_deadline", deadline: "deadline" };
+var MARK_LABEL = { calendar: "Calendar", soft: "Soft deadline", deadline: "Deadline" };
+function markDate(issue, kind) {
+  return kind === "calendar" ? issue.scheduled : kind === "soft" ? issue.softDeadline : issue.deadline;
+}
+function markChoices(issue, project) {
+  const kinds = project ? ["soft", "deadline"] : ["calendar", "soft", "deadline"];
+  return kinds.filter((k3) => markDate(issue, k3) === null);
+}
+function needsDeadlineConfirm(from, to) {
+  return from !== null && (to === null || to > from);
+}
+function calendarDateError(date, today) {
+  return date < today ? "Calendar \u306E\u65E5\u306F\u4ECA\u65E5\u3088\u308A\u524D\u306B\u7F6E\u3051\u307E\u305B\u3093" : null;
+}
 
 // src/core/projects.ts
 var ID_NUM = (id) => Number(id.slice(2)) || 0;
@@ -3157,28 +3172,80 @@ var compareNullable = (a3, b2) => a3 === b2 ? 0 : a3 === null ? 1 : b2 === null 
 function projectDue(issue) {
   return issue.deadline ?? issue.softDeadline;
 }
-function projectGroups(index, showClosed) {
-  const groups = [];
-  for (const issue of index.issues.values()) {
-    if (issue.status === "closed" || issue.status === "canceled" || !index.isProject(issue.id)) continue;
-    const all = index.subs(issue.id);
-    const firstEnd = all.filter((s3) => !isDone2(s3)).reduce((acc, s3) => earlier(acc, daysOf(s3)?.end ?? null), null);
-    groups.push({ issue, subs: visibleSubs(all, showClosed), closed: all.filter(isDone2).length, firstEnd });
-  }
-  groups.sort((a3, b2) => compareNullable(projectDue(a3.issue), projectDue(b2.issue)) || compareNullable(a3.firstEnd, b2.firstEnd) || ID_NUM(a3.issue.id) - ID_NUM(b2.issue.id));
-  return groups.map(({ firstEnd: _2, ...g2 }) => g2);
+function isPlannerProject(index, issue, today) {
+  if (!index.isProject(issue.id)) return false;
+  const list = index.list(issue, today);
+  return list === "next" || list === "tickler" && index.planned(issue.id);
 }
-function projectListText(index) {
-  const lines = [];
-  for (const g2 of projectGroups(index, false)) {
-    const due = projectDue(g2.issue);
-    lines.push(`- ${g2.issue.summary}${due ? ` (Deadline: ${formatShortDate(due)})` : ""}`);
-    for (const s3 of g2.subs) {
-      const end = daysOf(s3)?.end;
-      lines.push(`  - ${end ? `${formatShortDate(end)} ` : ""}${s3.summary}`);
+function groupOf(index, issue, showClosed) {
+  const all = index.subs(issue.id);
+  const firstEnd = all.filter((s3) => !isDone2(s3)).reduce((acc, s3) => earlier(acc, daysOf(s3)?.end ?? null), null);
+  return { issue, subs: visibleSubs(all, showClosed), closed: all.filter(isDone2).length, firstEnd };
+}
+function plannerSections(index, today, showClosed) {
+  const next = [];
+  const undated = [];
+  const calendar = [];
+  let closed = 0;
+  for (const issue of index.issues.values()) {
+    if (index.isProject(issue.id)) {
+      if (!isPlannerProject(index, issue, today)) continue;
+      const { firstEnd, ...group } = groupOf(index, issue, showClosed);
+      closed += group.closed;
+      next.push({ row: { kind: "project", group }, due: projectDue(issue), first: firstEnd, id: issue.id });
+      continue;
+    }
+    const list = index.list(issue, today);
+    if (list === "calendar") calendar.push(issue);
+    else if (list === "next") {
+      if (issue.deadline === null && issue.softDeadline === null && issue.estimated === null) undated.push(issue);
+      else next.push({ row: { kind: "single", issue }, due: projectDue(issue), first: null, id: issue.id });
     }
   }
+  next.sort((a3, b2) => compareNullable(a3.due, b2.due) || compareNullable(a3.first, b2.first) || ID_NUM(a3.id) - ID_NUM(b2.id));
+  undated.sort((a3, b2) => ID_NUM(a3.id) - ID_NUM(b2.id));
+  calendar.sort((a3, b2) => compareNullable(a3.scheduled, b2.scheduled) || ID_NUM(a3.id) - ID_NUM(b2.id));
+  return { next: next.map((n2) => n2.row), undated, calendar, closed };
+}
+function plannerLoadItems(sections, index) {
+  const groups = sections.next.flatMap((r3) => r3.kind === "project" ? [r3.group] : []);
+  const singles = sections.calendar.flatMap((i3) => i3.scheduled === null ? [] : [{ key: i3.id, start: i3.scheduled, end: i3.scheduled, minutes: i3.estimated }]);
+  return [...loadItems(groups, index), ...singles];
+}
+function dueNote(issue) {
+  const parts = [issue.deadline ? `Deadline: ${formatShortDate(issue.deadline)}` : null, issue.softDeadline ? `Soft deadline: ${formatShortDate(issue.softDeadline)}` : null].filter((p3) => p3 !== null);
+  return parts.length > 0 ? ` (${parts.join(", ")})` : "";
+}
+function subDate(sub) {
+  if (sub.scheduled !== null) return `${formatShortDate(sub.scheduled)} `;
+  const bar = daysOf(sub);
+  return bar ? `-${formatShortDate(bar.end)} ` : "";
+}
+function plannerListText(index, today) {
+  const s3 = plannerSections(index, today, false);
+  const lines = [];
+  if (s3.next.length > 0 || s3.undated.length > 0) {
+    lines.push("Next");
+    for (const row of s3.next) {
+      if (row.kind === "single") {
+        lines.push(`- ${row.issue.summary}${dueNote(row.issue)}`);
+        continue;
+      }
+      lines.push(`- ${row.group.issue.summary}${dueNote(row.group.issue)}`);
+      for (const sub of row.group.subs) lines.push(`  - ${subDate(sub)}${sub.summary}`);
+    }
+    for (const issue of s3.undated) lines.push(`- ${issue.summary}`);
+  }
+  if (s3.calendar.length > 0) {
+    lines.push("Calendar");
+    for (const issue of s3.calendar) lines.push(`- ${issue.scheduled ? `${formatShortDate(issue.scheduled)} ` : ""}${issue.summary}`);
+  }
   return lines.join("\n");
+}
+function pastDeadline(sub, parent) {
+  if (parent.deadline === null || isDone2(sub)) return false;
+  const days = daysOf(sub);
+  return days !== null && days.end > parent.deadline;
 }
 function effectiveEstimates(parent, subs) {
   const out = /* @__PURE__ */ new Map();
@@ -5236,6 +5303,39 @@ function Segmented(props) {
 // src/header/SubTimeline.tsx
 var import_obsidian8 = require("obsidian");
 
+// src/obsidian/planner-confirm.tsx
+function confirm(ctx, title, message, ok) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (yes, close) => {
+      done = true;
+      close();
+      resolve(yes);
+    };
+    const modal = new PreactModal(ctx.app, title, (close) => /* @__PURE__ */ u3("div", { children: [
+      /* @__PURE__ */ u3("p", { children: message }),
+      /* @__PURE__ */ u3("div", { class: "vt-form", children: [
+        /* @__PURE__ */ u3("button", { type: "button", onClick: () => finish(false, close), children: "Cancel" }),
+        /* @__PURE__ */ u3("button", { type: "button", class: "mod-warning", onClick: () => finish(true, close), children: ok })
+      ] })
+    ] }));
+    const onClose = modal.onClose.bind(modal);
+    modal.onClose = () => {
+      onClose();
+      if (!done) resolve(false);
+    };
+    modal.open();
+  });
+}
+function confirmDeadline(ctx, summary, from, to) {
+  const message = to === null ? `\u300C${summary}\u300D\u306E Deadline\uFF08${formatShortDate(from)}\uFF09\u3092\u6D88\u3057\u307E\u3059\u3002` : `\u300C${summary}\u300D\u306E Deadline \u3092 ${formatShortDate(from)} \u2192 ${formatShortDate(to)} \u306B\u5909\u3048\u307E\u3059\u3002`;
+  return confirm(ctx, to === null ? "Remove deadline" : "Change deadline", `${message}\u7D04\u675F\u3057\u305F\u76F8\u624B\u3068\u5408\u610F\u3067\u304D\u3066\u3044\u307E\u3059\u304B\u3002`, to === null ? "Remove" : "Change");
+}
+function confirmMakeProject(ctx, summary, start, end) {
+  const period = start === end ? formatShortDate(start) : `${formatShortDate(start)} \u2013 ${formatShortDate(end)}`;
+  return confirm(ctx, "Make project", `\u671F\u9593\u3092\u6301\u3066\u308B\u306E\u306F\u30B5\u30D6\u3060\u3051\u3067\u3059\u3002\u300C${summary}\u300D\u306B\u540C\u3058\u984C\u306E\u30B5\u30D6\u3092 1 \u3064\u4F5C\u308A\u3001\u671F\u9593 ${period} \u3092\u5165\u308C\u3066 Project \u306B\u3057\u307E\u3059\u304B\u3002\u898B\u7A4D\u3082\u308A\u306F\u89AA\u306B\u6B8B\u308A\u307E\u3059\u3002`, "Make project");
+}
+
 // src/ui/ScrollRail.tsx
 var MIN_THUMB = 24;
 function railThumb(scrollLeft, scrollWidth, clientWidth, track) {
@@ -5321,6 +5421,7 @@ var MULTI_DAY_MESSAGE = "Calendar \u306F 1 \u65E5\u3060\u3051\u3067\u3059\u3002\
 var CALENDAR_HIT = 28;
 var ROW = 36;
 var HANDLE = 8;
+var FLASH_MS = 1600;
 function chartSub(sub) {
   return { id: sub.key, start: sub.start, end: sub.end, scheduled: sub.scheduled, dependsOn: sub.dependsOn.map((d3) => subKey(sub.parent, d3)) };
 }
@@ -5334,8 +5435,8 @@ function TimelineChart(props) {
   const today = localToday();
   const px = DAY_PX[scale];
   const dues = rows.flatMap((r3) => {
-    if (r3.kind !== "project") return [];
-    return [r3.issue.deadline, r3.issue.softDeadline].flatMap((d3) => d3 ? [{ id: r3.issue.id, start: null, end: null, scheduled: d3, dependsOn: [] }] : []);
+    if (r3.kind !== "project" && r3.kind !== "single") return [];
+    return [r3.issue.deadline, r3.issue.softDeadline, r3.kind === "single" ? r3.issue.scheduled : null].flatMap((d3) => d3 ? [{ id: r3.issue.id, start: null, end: null, scheduled: d3, dependsOn: [] }] : []);
   });
   const range = timelineRange([...subs.map(chartSub), ...dues], today, scale);
   const cols = timelineColumns(range, scale);
@@ -5507,6 +5608,146 @@ function TimelineChart(props) {
     }
     m3.showAtMouseEvent(e3);
   };
+  const [markDrag, setMarkDrag] = d2(null);
+  const [press, setPress] = d2(null);
+  const [flash, setFlash] = d2(null);
+  h2(() => {
+    if (flash === null) return;
+    labels.current?.querySelector(".vt-timeline-label.is-flash")?.scrollIntoView({ block: "nearest" });
+    const t3 = window.setTimeout(() => setFlash(null), FLASH_MS);
+    return () => window.clearTimeout(t3);
+  }, [flash]);
+  const writeMark = async (issue, kind, date) => {
+    if (kind === "calendar" && date !== null) {
+      const error = calendarDateError(date, today);
+      if (error) return setNotice(error);
+    }
+    if (kind === "deadline" && issue.deadline !== null && needsDeadlineConfirm(issue.deadline, date) && !await confirmDeadline(ctx, issue.summary, issue.deadline, date)) return;
+    setNotice(null);
+    const patch = kind === "calendar" ? scheduledPatch(issue, date) : duePatch(issue, MARK_FIELD[kind], date);
+    try {
+      await ctx.writer.update(issue.path, patch);
+      if (kind === "calendar" && issue.scheduled === null !== (date === null)) setFlash(issue.id);
+    } catch (e3) {
+      ctx.report(`${MARK_LABEL[kind]} \u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F`, e3);
+    }
+  };
+  const shownMark = (issue, kind) => {
+    const date = markDate(issue, kind);
+    return date !== null && markDrag && markDrag.id === issue.id && markDrag.kind === kind ? addDays(markDrag.date, markDrag.delta) : date;
+  };
+  const dayMenu = (e3, issue, date, project) => {
+    const kinds = markChoices(issue, project);
+    if (kinds.length === 0) return setNotice("\u671F\u9650\u3068 Calendar \u306E\u5370\u306F\u3001\u30C9\u30E9\u30C3\u30B0\u3067\u52D5\u304B\u3059\u304B\u3001\u5370\u3092\u62BC\u3057\u3066\u6D88\u3057\u307E\u3059");
+    const m3 = new import_obsidian8.Menu();
+    for (const kind of kinds) {
+      m3.addItem((item) => {
+        item.setTitle(`${MARK_LABEL[kind]} ${formatShortDate(date)}${kind === "calendar" ? " (leaves Next)" : ""}`).setIcon(kind === "calendar" ? "calendar-check" : "flag").onClick(() => void writeMark(issue, kind, date));
+        if (kind === "calendar" && calendarDateError(date, today) !== null) item.setDisabled(true);
+      });
+    }
+    m3.showAtMouseEvent(e3);
+  };
+  const markMenu = (e3, issue, kind) => {
+    e3.preventDefault();
+    e3.stopPropagation();
+    const m3 = new import_obsidian8.Menu();
+    m3.addItem((item) => item.setTitle(`Remove ${MARK_LABEL[kind]}`).setIcon("x").onClick(() => void writeMark(issue, kind, null)));
+    m3.addItem((item) => item.setTitle("Open issue").setIcon("file-text").onClick(() => void ctx.openPath(issue.path)));
+    m3.showAtMouseEvent(e3);
+  };
+  const startMark = (e3, issue, kind) => {
+    const date = markDate(issue, kind);
+    if (date === null || e3.button !== 0) return;
+    e3.preventDefault();
+    e3.stopPropagation();
+    e3.currentTarget.setPointerCapture(e3.pointerId);
+    setMarkDrag({ id: issue.id, kind, date, x0: e3.clientX, delta: 0, keyboard: false });
+  };
+  const moveMark = (e3) => {
+    if (!markDrag || markDrag.keyboard) return;
+    const delta = Math.round((e3.clientX - markDrag.x0) / px);
+    if (delta !== markDrag.delta) setMarkDrag({ ...markDrag, delta });
+  };
+  const endMark = (e3, issue) => {
+    if (!markDrag || markDrag.keyboard) return;
+    const d3 = markDrag;
+    setMarkDrag(null);
+    e3.stopPropagation();
+    if (d3.delta === 0) return markMenu(e3, issue, d3.kind);
+    void writeMark(issue, d3.kind, addDays(d3.date, d3.delta));
+  };
+  const markKey = (e3, issue, kind) => {
+    const date = markDate(issue, kind);
+    if (date === null) return;
+    const pending2 = markDrag && markDrag.keyboard && markDrag.id === issue.id && markDrag.kind === kind ? markDrag : null;
+    if (e3.key === "ArrowLeft" || e3.key === "ArrowRight") {
+      e3.preventDefault();
+      const step = e3.key === "ArrowLeft" ? -1 : 1;
+      setMarkDrag({ id: issue.id, kind, date, x0: 0, delta: (pending2?.delta ?? 0) + step, keyboard: true });
+    } else if (e3.key === "Enter") {
+      e3.preventDefault();
+      setMarkDrag(null);
+      if (pending2 && pending2.delta !== 0) void writeMark(issue, kind, addDays(date, pending2.delta));
+    } else if (e3.key === "Escape") {
+      setMarkDrag(null);
+    } else if (e3.key === "Delete" || e3.key === "Backspace") {
+      e3.preventDefault();
+      setMarkDrag(null);
+      void writeMark(issue, kind, null);
+    }
+  };
+  const markProps = (issue, kind) => ({
+    tabIndex: 0,
+    role: "button",
+    "aria-label": `${issue.summary}: ${MARK_LABEL[kind]} ${formatShortDate(shownMark(issue, kind))}. Drag or use arrow keys and Enter to move. Press Delete to remove`,
+    title: `${MARK_LABEL[kind]} ${formatShortDate(shownMark(issue, kind))}
+Drag to move. Click to remove`,
+    onPointerDown: (e3) => startMark(e3, issue, kind),
+    onPointerMove: moveMark,
+    onPointerUp: (e3) => endMark(e3, issue),
+    onPointerCancel: () => setMarkDrag(null),
+    onKeyDown: (e3) => markKey(e3, issue, kind),
+    onBlur: () => setMarkDrag((d3) => d3 && d3.keyboard && d3.id === issue.id && d3.kind === kind ? null : d3),
+    onContextMenu: (e3) => markMenu(e3, issue, kind),
+    onClick: (e3) => e3.stopPropagation()
+  });
+  const rowDate = (e3) => {
+    const rect = e3.currentTarget.getBoundingClientRect();
+    return dateAtX(range, e3.clientX - rect.left, scale);
+  };
+  const startPress = (e3, issue) => {
+    if (e3.button !== 0) return;
+    if (e3.pointerType === "mouse") e3.currentTarget.setPointerCapture(e3.pointerId);
+    setPress({ id: issue.id, date: rowDate(e3), x0: e3.clientX, delta: 0 });
+  };
+  const movePress = (e3) => {
+    if (!press) return;
+    const delta = Math.round((e3.clientX - press.x0) / px);
+    if (delta !== press.delta) setPress({ ...press, delta });
+  };
+  const endPress = (e3, issue, project) => {
+    if (!press || press.id !== issue.id) return;
+    const p3 = press;
+    setPress(null);
+    if (p3.delta === 0) return dayMenu(e3, issue, p3.date, project);
+    if (project) return;
+    if (issue.scheduled !== null) return setNotice("Calendar \u306E issue \u306F Project \u306B\u3067\u304D\u307E\u305B\u3093\u3002\u5148\u306B Calendar \u306E\u65E5\u3092\u5916\u3057\u3066\u304F\u3060\u3055\u3044");
+    const other = addDays(p3.date, p3.delta);
+    const [start, end] = p3.date <= other ? [p3.date, other] : [other, p3.date];
+    void (async () => {
+      if (!await confirmMakeProject(ctx, issue.summary, start, end)) return;
+      setNotice(null);
+      await ctx.writer.createSubs(issue.id, [issue.summary], { start, end });
+    })().catch((err) => ctx.report("Project \u306B\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F", err));
+  };
+  const pressProps = (issue, project) => ({
+    onPointerDown: (e3) => startPress(e3, issue),
+    onPointerMove: movePress,
+    onPointerUp: (e3) => endPress(e3, issue, project),
+    onPointerCancel: () => setPress(null)
+  });
+  const planner = rows.some((r3) => r3.kind === "project" || r3.kind === "single");
   const onSubLabel = props.onSubLabel ?? revealSub;
   const height = rows.length * ROW;
   const load = props.load ? dayLoad(props.load.items, props.load.capacity) : null;
@@ -5529,14 +5770,30 @@ function TimelineChart(props) {
         ) }),
         load && /* @__PURE__ */ u3("div", { class: "vt-timeline-load-label", title: "Estimated hours per column, compared with the time you can use (settings)", children: "Load" }),
         rows.map(
-          (row) => row.kind === "project" ? /* @__PURE__ */ u3("button", { type: "button", class: "vt-timeline-label is-project", title: `Open: ${row.issue.summary}`, onClick: () => void ctx.openPath(row.issue.path), children: [
-            /* @__PURE__ */ u3("span", { class: "vt-badge vt-id", children: row.issue.id }),
-            /* @__PURE__ */ u3("span", { class: "vt-timeline-label-text", children: row.issue.summary })
-          ] }) : /* @__PURE__ */ u3(
+          (row) => row.kind === "section" ? row.toggle ? /* @__PURE__ */ u3("button", { type: "button", class: "vt-timeline-label is-section is-toggle", "aria-expanded": row.toggle.open, onClick: row.toggle.onToggle, title: row.toggle.open ? "Hide issues without dates" : "Show issues without dates to set a date", children: [
+            /* @__PURE__ */ u3("span", { class: "vt-timeline-section-chevron", "aria-hidden": "true", children: row.toggle.open ? "\u25BE" : "\u25B8" }),
+            /* @__PURE__ */ u3("span", { class: "vt-timeline-label-text", children: row.label }),
+            /* @__PURE__ */ u3("span", { class: "vt-count", children: row.count })
+          ] }) : /* @__PURE__ */ u3("div", { class: "vt-timeline-label is-section", role: "heading", "aria-level": 3, children: [
+            /* @__PURE__ */ u3("span", { class: "vt-timeline-label-text", children: row.label }),
+            /* @__PURE__ */ u3("span", { class: "vt-count", children: row.count })
+          ] }) : row.kind === "project" || row.kind === "single" ? /* @__PURE__ */ u3(
             "button",
             {
               type: "button",
-              class: `vt-timeline-label${row.sub.status === "closed" || row.sub.status === "canceled" ? " is-done" : ""}${row.sub.key === target ? " is-target" : ""}${rows.some((r3) => r3.kind === "project") ? " is-child" : ""}`,
+              class: `vt-timeline-label ${row.kind === "project" ? "is-project" : "is-single"}${row.issue.id === flash ? " is-flash" : ""}`,
+              title: `Open: ${row.issue.summary}`,
+              onClick: () => void ctx.openPath(row.issue.path),
+              children: [
+                /* @__PURE__ */ u3("span", { class: `vt-badge vt-id vt-status-${row.issue.status}`, children: row.issue.id }),
+                /* @__PURE__ */ u3("span", { class: "vt-timeline-label-text", children: row.issue.summary })
+              ]
+            }
+          ) : /* @__PURE__ */ u3(
+            "button",
+            {
+              type: "button",
+              class: `vt-timeline-label${row.sub.status === "closed" || row.sub.status === "canceled" ? " is-done" : ""}${row.sub.key === target ? " is-target" : ""}${planner ? " is-child" : ""}`,
               title: `Open: ${row.sub.summary}`,
               onClick: () => onSubLabel(row.sub),
               children: [
@@ -5564,7 +5821,7 @@ function TimelineChart(props) {
             const v3 = columnLoad(load, c3.date, c3.span, props.load.capacity);
             const text = loadLabel(v3.minutes, v3.unknown);
             const tip = `Estimated ${formatMinutes(v3.minutes)} / available ${formatMinutes(v3.capacity)}${v3.over ? " (over)" : ""}${v3.unknown > 0 ? `
-${v3.unknown} sub-issue(s) without an estimate` : ""}`;
+${v3.unknown} item(s) without an estimate` : ""}`;
             return /* @__PURE__ */ u3("div", { class: `vt-timeline-load-cell${v3.over ? " is-over" : ""}`, style: { left: `${xOf(c3.date)}px`, width: `${c3.span * px}px` }, title: tip, children: [
               text,
               v3.over && /* @__PURE__ */ u3("span", { class: "vt-timeline-load-over", children: "!" })
@@ -5630,11 +5887,38 @@ ${v3.unknown} sub-issue(s) without an estimate` : ""}`;
             })(),
             /* @__PURE__ */ u3("div", { class: "vt-timeline-today", style: { left: `${xOf(today) + px / 2}px` }, "aria-hidden": "true" }),
             rows.map((row, i3) => {
+              if (row.kind === "section")
+                return /* @__PURE__ */ u3("div", { class: "vt-timeline-row is-section", style: { top: `${i3 * ROW}px` }, children: row.empty && /* @__PURE__ */ u3("span", { class: "vt-timeline-none", children: "No items" }) });
+              if (row.kind === "single") {
+                const issue = row.issue;
+                const marks = ["soft", "deadline"].flatMap((kind) => {
+                  const date = shownMark(issue, kind);
+                  return date === null ? [] : [{ kind, date }];
+                });
+                const calendar2 = shownMark(issue, "calendar");
+                return /* @__PURE__ */ u3("div", { class: "vt-timeline-row is-single", style: { top: `${i3 * ROW}px` }, title: "Click a day to set Calendar or a deadline", ...pressProps(issue, false), children: [
+                  calendar2 === null && marks.length === 0 && /* @__PURE__ */ u3("span", { class: "vt-timeline-none", children: "No dates" }),
+                  calendar2 !== null && /* @__PURE__ */ u3(
+                    "div",
+                    {
+                      class: `vt-timeline-calendar vt-status-${issue.status}${markDrag?.id === issue.id && markDrag.kind === "calendar" ? " is-dragging" : ""}`,
+                      style: { left: `${xOf(calendar2) + px / 2 - CALENDAR_HIT / 2}px` },
+                      ...markProps(issue, "calendar")
+                    }
+                  ),
+                  marks.map((m3) => /* @__PURE__ */ u3("span", { class: `vt-timeline-due is-${m3.kind === "soft" ? "soft" : "hard"} is-editable${markDrag?.id === issue.id && markDrag.kind === m3.kind ? " is-dragging" : ""}`, style: { left: `${xOf(m3.date) + px / 2}px` }, ...markProps(issue, m3.kind) }))
+                ] });
+              }
               if (row.kind === "project")
                 return /* @__PURE__ */ u3(
                   ProjectRow,
                   {
                     issue: row.issue,
+                    marks: ["soft", "deadline"].flatMap((kind) => {
+                      const date = shownMark(row.issue, kind);
+                      return date === null ? [] : [{ kind, date, dragging: markDrag?.id === row.issue.id && markDrag.kind === kind, props: markProps(row.issue, kind) }];
+                    }),
+                    press: pressProps(row.issue, true),
                     subs: row.subs.map((s3) => {
                       const day = shownCalendar(s3);
                       return day !== null ? { start: day, end: day } : shown(s3);
@@ -5653,6 +5937,8 @@ ${v3.unknown} sub-issue(s) without an estimate` : ""}`;
               const period = bar ? `${formatShortDate(bar.start)} \u2013 ${formatShortDate(bar.end)}` : "";
               const calendar = shownCalendar(sub);
               const nothing = !bar && calendar === null;
+              const parentIssue = index.issues.get(sub.parent);
+              const past = parentIssue !== void 0 && pastDeadline(sub, parentIssue);
               const key = sub.key;
               const rowTitle = bar ? void 0 : calendar !== null ? "Calendar date: drag to move. Right-click or press C to make it a 1-day period" : "Click a day to set the period";
               return /* @__PURE__ */ u3("div", { class: `vt-timeline-row${bar ? "" : " is-empty"}`, style: { top: `${i3 * ROW}px` }, onClick: (e3) => pickDay(e3, sub), title: rowTitle, children: [
@@ -5718,7 +6004,10 @@ ${period}`,
                     ]
                   }
                 ),
-                bar && needsEstimate(sub, today) && /* @__PURE__ */ u3("button", { type: "button", class: "vt-timeline-estimate", style: { left: `${left + barWidth + 16}px` }, title: "No estimate: choose a size", onClick: (e3) => pickSize(e3, sub), children: "Estimate" })
+                (bar || calendar !== null) && (needsEstimate(sub, today) || planner && past) && /* @__PURE__ */ u3("div", { class: "vt-timeline-after", style: { left: `${bar ? left + barWidth + 16 : xOf(calendar) + px / 2 + CALENDAR_HIT / 2 + 8}px` }, children: [
+                  bar && needsEstimate(sub, today) && /* @__PURE__ */ u3("button", { type: "button", class: "vt-timeline-estimate", title: "No estimate: choose a size", onClick: (e3) => pickSize(e3, sub), children: "Estimate" }),
+                  planner && past && /* @__PURE__ */ u3("span", { class: "vt-badge vt-timeline-past", title: `Ends after the project's deadline${parentIssue?.deadline ? ` (${formatShortDate(parentIssue.deadline)})` : ""}`, children: "Past deadline" })
+                ] })
               ] });
             })
           ] })
@@ -5729,16 +6018,12 @@ ${period}`,
   ] });
 }
 function ProjectRow(props) {
-  const { issue, xOf, px } = props;
+  const { xOf, px } = props;
   const bars = props.subs.filter((b2) => b2 !== null);
   const span = bars.length > 0 ? { start: bars.map((b2) => b2.start).reduce((a3, b2) => b2 < a3 ? b2 : a3), end: bars.map((b2) => b2.end).reduce((a3, b2) => b2 > a3 ? b2 : a3) } : null;
-  const marks = [
-    issue.softDeadline ? { date: issue.softDeadline, kind: "soft", label: `Soft deadline ${formatShortDate(issue.softDeadline)}` } : null,
-    issue.deadline ? { date: issue.deadline, kind: "hard", label: `Deadline ${formatShortDate(issue.deadline)}` } : null
-  ].filter((m3) => m3 !== null);
-  return /* @__PURE__ */ u3("div", { class: "vt-timeline-row is-project", style: { top: `${props.top}px` }, children: [
+  return /* @__PURE__ */ u3("div", { class: "vt-timeline-row is-project", style: { top: `${props.top}px` }, title: "Click a day to set a deadline", ...props.press, children: [
     span && /* @__PURE__ */ u3("div", { class: "vt-timeline-span", style: { left: `${xOf(span.start)}px`, width: `${xOf(span.end) - xOf(span.start) + px}px` }, title: `${formatShortDate(span.start)} \u2013 ${formatShortDate(span.end)}` }),
-    marks.map((m3) => /* @__PURE__ */ u3("span", { class: `vt-timeline-due is-${m3.kind}`, style: { left: `${xOf(m3.date) + px / 2}px` }, title: m3.label })),
+    props.marks.map((m3) => /* @__PURE__ */ u3("span", { class: `vt-timeline-due is-${m3.kind === "soft" ? "soft" : "hard"} is-editable${m3.dragging ? " is-dragging" : ""}`, style: { left: `${xOf(m3.date) + px / 2}px` }, ...m3.props })),
     props.onBudget && /* @__PURE__ */ u3(
       "button",
       {
@@ -5746,6 +6031,8 @@ function ProjectRow(props) {
         class: "vt-timeline-estimate is-budget",
         style: { left: `${span ? xOf(span.end) + px + 16 : 4}px` },
         title: "No estimated for this project: enter the budget for its sub-issues",
+        onPointerDown: (e3) => e3.stopPropagation(),
+        onPointerUp: (e3) => e3.stopPropagation(),
         onClick: props.onBudget,
         children: "Budget"
       }
@@ -8599,7 +8886,7 @@ function holdAutoClose(date, now, graceHour) {
   return inGrace(now, graceHour) && date === addDays(localToday(now), -1);
 }
 var CLOSING_GROUPS = ["closed", "not-done", "waiting", "canceled"];
-function groupOf(status) {
+function groupOf2(status) {
   if (status === "closed") return "closed";
   if (status === "canceled" || status === "someday") return "canceled";
   if (status === "waiting" || status === "delegated") return "waiting";
@@ -8652,7 +8939,7 @@ function closingGroups(index, date, board, graceHour = 0) {
   }
   for (const routine of on.routines) if (routine.category !== "closing") push({ kind: "routine", key: routine.id, routine, minutes: minutes.get(routine.id) ?? 0, carriedFrom: carriedFrom(index, routine, date) });
   const groups = { closed: [], "not-done": [], waiting: [], canceled: [] };
-  for (const item of items) groups[groupOf(itemStatus(board, item))].push(item);
+  for (const item of items) groups[groupOf2(itemStatus(board, item))].push(item);
   return groups;
 }
 function closingRoutines(index, date) {
@@ -8722,7 +9009,7 @@ var TaskSettingTab = class extends import_obsidian19.PluginSettingTab {
       ["weekday", "1 \u65E5\u306B\u4F7F\u3048\u308B\u6642\u9593\uFF08\u5E73\u65E5\uFF09"],
       ["weekend", "1 \u65E5\u306B\u4F7F\u3048\u308B\u6642\u9593\uFF08\u571F\u65E5\uFF09"]
     ]) {
-      new import_obsidian19.Setting(this.containerEl).setName(name).setDesc("Projects \u306E\u8CA0\u8377\u306E\u884C\u3067\u3001\u898B\u7A4D\u3082\u308A\u306E\u5408\u8A08\u3068\u6BD4\u3079\u308B\u6642\u9593\u3067\u3059\uFF08\u4F8B: 6h\u30014h30m\u30010\uFF09").addText(
+      new import_obsidian19.Setting(this.containerEl).setName(name).setDesc("Planner \u306E\u8CA0\u8377\u306E\u884C\u3067\u3001\u898B\u7A4D\u3082\u308A\u306E\u5408\u8A08\u3068\u6BD4\u3079\u308B\u6642\u9593\u3067\u3059\uFF08\u4F8B: 6h\u30014h30m\u30010\uFF09").addText(
         (t3) => t3.setValue(formatMinutes(this.settings.capacity[key])).onChange(async (v3) => {
           const minutes = parseDurationInput(v3);
           if (minutes === null || minutes > 24 * 60) return;
@@ -9752,12 +10039,13 @@ var TaskWriter = class {
     if (errors.length > 0) throw new Error(errors.join("\n"));
   }
   /** サブを足す（ADR-0142）。summaries の順に末尾へ。作ったサブの合成キーを返す */
-  async createSubs(parentId, summaries) {
+  async createSubs(parentId, summaries, period = null) {
     const issue = this.store.index.issues.get(parentId);
     if (!issue) throw new Error(`issue \u304C\u3042\u308A\u307E\u305B\u3093: ${parentId}`);
     if (summaries.length === 0) return [];
     const calendar = subsWithCalendarError(issue);
     if (calendar) throw new Error(calendar);
+    if (period !== null) this.assertSubPeriod(issue.id, null, period);
     const created = localDateTime();
     let keys = [];
     await this.app.vault.process(this.file(issue.path), (text) => {
@@ -9766,7 +10054,7 @@ var TaskWriter = class {
       const subs = summaries.map((summary) => {
         const id = newSubId(taken);
         taken.push(id);
-        return newSubIssueInput({ summary }, id, created);
+        return newSubIssueInput({ summary, ...period ?? {} }, id, created);
       });
       this.assertSubs([...existing, ...subs], subs.map((s3) => s3.id));
       keys = subs.map((s3) => subKey(issue.id, s3.id));
@@ -10692,7 +10980,7 @@ function ActionBar(props) {
 }
 
 // src/views/NextList.tsx
-var MARK_LABEL = {
+var MARK_LABEL2 = {
   overdue: { label: "Overdue", title: "Deadline passed" },
   "due-today": { label: "Today", title: "Deadline is today" },
   "soft-overdue": { label: "Late", title: "Soft deadline passed" },
@@ -10701,7 +10989,7 @@ var MARK_LABEL = {
 };
 function DueMarkChip(props) {
   if (props.mark === null) return null;
-  const { label, title } = MARK_LABEL[props.mark];
+  const { label, title } = MARK_LABEL2[props.mark];
   return /* @__PURE__ */ u3("span", { class: `vt-chip-mini vt-mark is-${props.mark}`, title, children: label });
 }
 function useNextViewed(ctx, root) {
@@ -11456,45 +11744,58 @@ function PresetListView(props) {
   ] });
 }
 
-// src/views/ProjectsView.tsx
+// src/views/PlannerView.tsx
 var import_obsidian30 = require("obsidian");
-function ProjectsView(props) {
+function PlannerView(props) {
   const { ctx } = props;
   useStoreVersion(ctx.store);
   const [showClosed, setShowClosed] = d2(false);
+  const [showUndated, setShowUndated] = d2(false);
   const [scale, setScale] = d2("week");
   const index = ctx.store.index;
   const today = localToday();
-  const groups = projectGroups(index, showClosed);
-  const rows = groups.flatMap((g2) => [{ kind: "project", issue: g2.issue, subs: g2.subs }, ...g2.subs.map((sub) => ({ kind: "sub", sub }))]);
-  const closed = groups.reduce((n2, g2) => n2 + g2.closed, 0);
-  const noEstimate = groups.reduce((n2, g2) => n2 + g2.subs.filter((s3) => needsEstimate(s3, today)).length, 0);
+  const sections = plannerSections(index, today, showClosed);
+  const nextCount2 = sections.next.length + sections.undated.length;
+  const total = nextCount2 + sections.calendar.length;
+  const rows = [];
+  rows.push({ kind: "section", key: "next", label: "Next", count: nextCount2, empty: nextCount2 === 0 });
+  for (const row of sections.next) {
+    if (row.kind === "single") rows.push({ kind: "single", issue: row.issue });
+    else rows.push({ kind: "project", issue: row.group.issue, subs: row.group.subs }, ...row.group.subs.map((sub) => ({ kind: "sub", sub })));
+  }
+  if (sections.undated.length > 0) {
+    rows.push({ kind: "section", key: "undated", label: "Undated", count: sections.undated.length, toggle: { open: showUndated, onToggle: () => setShowUndated((v3) => !v3) } });
+    if (showUndated) rows.push(...sections.undated.map((issue) => ({ kind: "single", issue })));
+  }
+  rows.push({ kind: "section", key: "calendar", label: "Calendar", count: sections.calendar.length, empty: sections.calendar.length === 0 });
+  rows.push(...sections.calendar.map((issue) => ({ kind: "single", issue })));
+  const noEstimate = sections.next.reduce((n2, r3) => n2 + (r3.kind === "project" ? r3.group.subs.filter((s3) => needsEstimate(s3, today)).length : 0), 0);
   const openSub2 = (sub) => void ctx.openPath(sub.path).then(() => revealSub(sub)).catch((e3) => ctx.report("\u30B5\u30D6\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F", e3));
   const copyList = () => void (async () => {
     try {
       if (!navigator.clipboard) throw new Error("\u3053\u306E\u74B0\u5883\u3067\u306F\u30AF\u30EA\u30C3\u30D7\u30DC\u30FC\u30C9\u3092\u4F7F\u3048\u307E\u305B\u3093");
-      await navigator.clipboard.writeText(projectListText(index));
-      new import_obsidian30.Notice("Projects \u3092\u7B87\u6761\u66F8\u304D\u3067\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F");
+      await navigator.clipboard.writeText(plannerListText(index, today));
+      new import_obsidian30.Notice("Planner \u3092\u7B87\u6761\u66F8\u304D\u3067\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F");
     } catch (e3) {
       new import_obsidian30.Notice(`\u30B3\u30D4\u30FC\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${e3 instanceof Error ? e3.message : String(e3)}`);
     }
   })();
   return /* @__PURE__ */ u3("div", { class: "vt-page vt-projects", children: [
     /* @__PURE__ */ u3("header", { class: "vt-page-head", children: [
-      /* @__PURE__ */ u3("h2", { class: "vt-page-title", children: "Projects" }),
-      /* @__PURE__ */ u3("span", { class: "vt-count", children: groups.length }),
+      /* @__PURE__ */ u3("h2", { class: "vt-page-title", children: "Planner" }),
+      /* @__PURE__ */ u3("span", { class: "vt-count", children: total }),
       noEstimate > 0 && /* @__PURE__ */ u3("span", { class: "vt-badge vt-projects-no-estimate", title: "Sub-issues in the next 14 days without an estimate", children: [
         "No estimate ",
         noEstimate
       ] }),
       /* @__PURE__ */ u3("span", { class: "vt-spacer" }),
-      groups.length > 0 && /* @__PURE__ */ u3("button", { type: "button", class: "vt-button vt-projects-copy", title: "Copy projects and open sub-issues (with end dates) as a bulleted list", onClick: copyList, children: [
+      total > 0 && /* @__PURE__ */ u3("button", { type: "button", class: "vt-button vt-projects-copy", title: "Copy the Next and Calendar items (with dates) as a bulleted list", onClick: copyList, children: [
         /* @__PURE__ */ u3(Icon, { name: "clipboard-list", fallback: "copy" }),
         "Copy as list"
       ] }),
-      closed > 0 && /* @__PURE__ */ u3("button", { type: "button", class: "vt-text-button", onClick: () => setShowClosed((v3) => !v3), children: closedLabel(closed, showClosed) })
+      sections.closed > 0 && /* @__PURE__ */ u3("button", { type: "button", class: "vt-text-button", onClick: () => setShowClosed((v3) => !v3), children: closedLabel(sections.closed, showClosed) })
     ] }),
-    groups.length === 0 ? /* @__PURE__ */ u3("div", { class: "vt-empty", children: "No projects" }) : /* @__PURE__ */ u3(TimelineChart, { ctx, rows, scale, onScale: setScale, load: { capacity: ctx.settings.capacity, items: loadItems(groups, index) }, onSubLabel: openSub2, stickyScrollbar: true })
+    total === 0 ? /* @__PURE__ */ u3("div", { class: "vt-empty", children: "Nothing to plan" }) : /* @__PURE__ */ u3(TimelineChart, { ctx, rows, scale, onScale: setScale, load: { capacity: ctx.settings.capacity, items: plannerLoadItems(sections, index) }, onSubLabel: openSub2, stickyScrollbar: true })
   ] });
 }
 
@@ -12479,7 +12780,7 @@ var VIEWS = [
   { type: "pkm-task-inbox", title: "Inbox", icon: "inbox", component: InboxView },
   { type: "pkm-task-organize", title: "Organize", icon: "layers", component: OrganizeView },
   { type: "pkm-task-scheduled", title: "Scheduled", icon: "calendar-range", component: ScheduledView },
-  { type: "pkm-task-projects", title: "Projects", icon: "chart-gantt", component: ProjectsView },
+  { type: "pkm-task-projects", title: "Planner", icon: "chart-gantt", component: PlannerView },
   { type: "pkm-task-someday", title: "Someday", icon: "cloud", component: SomedayView },
   { type: "pkm-task-routines", title: "Routines", icon: "repeat", component: RoutineListView },
   { type: "pkm-task-members", title: "Members", icon: "users", component: MemberListView },

@@ -229,20 +229,20 @@
       "pkm-task-scheduled"
     ]
   },
-  "surfaces/task-projects.md": {
+  "surfaces/task-planner.md": {
     "kind": "visual",
     "screens": [
       {
         "provider": "task",
         "screen": "projects",
-        "label": "Project の横断タイムライン",
-        "detail": "Project とサブの期間、期限の印、列ごとの負荷を確認します。"
+        "label": "Next と Calendar の計画",
+        "detail": "Next の Project と単発の issue を Next と Calendar の枠に分け、サブの期間、期限と Calendar の印、列ごとの負荷を確認します。"
       },
       {
         "provider": "task",
         "screen": "projects--empty",
-        "label": "Project がない",
-        "detail": "サブを持つ issue がない状態です。"
+        "label": "計画するものがない",
+        "detail": "Next の Project も単発の issue も、Calendar の issue もない状態です。"
       }
     ],
     "source": [

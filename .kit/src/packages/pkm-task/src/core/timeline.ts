@@ -110,7 +110,7 @@ export function periodBarOf(sub: Pick<TimelineSub, "start" | "end" | "scheduled"
 	return sub.scheduled !== null ? null : barOf(sub);
 }
 
-/** サブがかかる日（ADR-0255）。Calendar ならその 1 日、なければ期間。Projects のまとめの棒・負荷・見積もりの印・並びに使う */
+/** サブがかかる日（ADR-0255）。Calendar ならその 1 日、なければ期間。Planner のまとめの棒・負荷・見積もりの印・並びに使う */
 export function daysOf(sub: Pick<TimelineSub, "start" | "end" | "scheduled">): { start: LocalDate; end: LocalDate } | null {
 	return sub.scheduled !== null ? { start: sub.scheduled, end: sub.scheduled } : barOf(sub);
 }
@@ -336,4 +336,34 @@ export function arrowMidpoint(points: readonly [number, number][]): [number, num
 	const [x0, y0] = points[i - 1] ?? [0, 0];
 	const [x1, y1] = points[i] ?? [x0, y0];
 	return [(x0 + x1) / 2, (y0 + y1) / 2];
+}
+
+/** Planner の印の種類（ADR-0273）: Calendar の日（単発だけ）・soft deadline・deadline */
+export type MarkKind = "calendar" | "soft" | "deadline";
+
+/** 印の種類と frontmatter の項目 */
+export const MARK_FIELD = { calendar: "scheduled", soft: "soft_deadline", deadline: "deadline" } as const satisfies Record<MarkKind, string>;
+
+/** 印の種類の表示名（メニュー・ツールチップ） */
+export const MARK_LABEL: Record<MarkKind, string> = { calendar: "Calendar", soft: "Soft deadline", deadline: "Deadline" };
+
+/** 印の今の日付 */
+export function markDate(issue: { scheduled: LocalDate | null; softDeadline: LocalDate | null; deadline: LocalDate | null }, kind: MarkKind): LocalDate | null {
+	return kind === "calendar" ? issue.scheduled : kind === "soft" ? issue.softDeadline : issue.deadline;
+}
+
+/** 日の列を押したときのメニューの種類（ADR-0273）: まだ印のない種類だけ。Project は Calendar にならない（ADR-0203） */
+export function markChoices(issue: { scheduled: LocalDate | null; softDeadline: LocalDate | null; deadline: LocalDate | null }, project: boolean): MarkKind[] {
+	const kinds: MarkKind[] = project ? ["soft", "deadline"] : ["calendar", "soft", "deadline"];
+	return kinds.filter((k) => markDate(issue, k) === null);
+}
+
+/** deadline を変える前に確認するか（ADR-0273）: 後ろにずらすときと消すとき。外との約束なので、Load の赤を消すために動かさない */
+export function needsDeadlineConfirm(from: LocalDate | null, to: LocalDate | null): boolean {
+	return from !== null && (to === null || to > from);
+}
+
+/** Planner で Calendar の日を置けないときの理由（ADR-0273）。過ぎた Calendar は Today の Calendar の段階で決め直す */
+export function calendarDateError(date: LocalDate, today: LocalDate): string | null {
+	return date < today ? "Calendar の日は今日より前に置けません" : null;
 }
