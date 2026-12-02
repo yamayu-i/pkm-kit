@@ -71,6 +71,11 @@ export function subLink(sub: Pick<SubIssue, "key" | "id" | "summary" | "path">):
 	return markdownLink(`${sub.key} ${sub.summary}`, sub.path, sub.id);
 }
 
+/** 要約に書くサブのリンク（ADR-0271）。文字に親の題を入れ、`#<サブの id>` でサブを指す。親の題が分からなければ ID だけ */
+export function subLinkTarget(sub: Pick<SubIssue, "parent" | "id" | "summary" | "path">, parentSummary: string | null): string {
+	return markdownLink(`${sub.parent}${parentSummary ? ` ${parentSummary}` : ""} › ${sub.summary}`, sub.path, sub.id);
+}
+
 export function memberLink(member: Pick<Member, "nickname" | "path">): string {
 	return markdownLink(member.nickname, member.path);
 }

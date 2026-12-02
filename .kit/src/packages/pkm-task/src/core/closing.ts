@@ -1,6 +1,7 @@
 import type { BoardState } from "./board";
 import { boardItems } from "./board";
 import { addDays, localToday, type LocalDate } from "./dates";
+import { prorateEach } from "./effort";
 import type { TaskIndex } from "./index";
 import { carriedFrom, routinesOnDay } from "./routine-order";
 import type { Issue, Routine, Status } from "./schema";
@@ -72,14 +73,16 @@ export function itemStatus(board: BoardState, item: ClosingItem): Status {
 	return board.routines[item.routine.id] ?? "open";
 }
 
-/** その日の作業時間（分。終わった記録だけ。鍵ごと） */
-export function workedMinutes(index: TaskIndex, date: LocalDate): Map<string, number> {
+/** その日の作業時間（分。終わった記録だけ。鍵ごと）。按分後（ADR-0005, 0271）で、按分には動いている記録とほかの日の記録も入れる */
+export function workedMinutes(index: TaskIndex, date: LocalDate, now = Date.now()): Map<string, number> {
 	const out = new Map<string, number>();
-	for (const l of index.data.worklogs) {
-		if (l.toMs === null || localDateOf(l.fromMs) !== date) continue;
+	const logs = index.data.worklogs;
+	const prorated = prorateEach(logs, now);
+	logs.forEach((l, i) => {
+		if (l.toMs === null || localDateOf(l.fromMs) !== date) return;
 		const key = workKey(l);
-		out.set(key, (out.get(key) ?? 0) + (l.toMs - l.fromMs) / 60_000);
-	}
+		out.set(key, (out.get(key) ?? 0) + prorated[i]! / 60_000);
+	});
 	return out;
 }
 

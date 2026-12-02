@@ -124,6 +124,17 @@ describe("Closing の群", () => {
 		expect(groups["not-done"][0]!.minutes).toBe(45);
 	});
 
+	it("作業時間は按分後の分（ADR-0271）", () => {
+		const w = (id: string, task: string, from: number, to: number) =>
+			JSON.stringify({ id, task_id: task, from: new Date(2026, 10, 20, 9, from).toISOString(), to: new Date(2026, 10, 20, 9, to).toISOString(), description: "" });
+		const index = load([issue("i-1"), issue("i-2")], [line(DATE, { op: "add", task: "i-1" }), line(DATE, { op: "add", task: "i-2" })], [], [w("w1", "i-1", 0, 60), w("w2", "i-2", 30, 60)]);
+		const groups = closingGroups(index, DATE, index.board(DATE)!.board);
+		expect(groups["not-done"].map((i) => [i.key, i.minutes])).toEqual([
+			["i-1", 45],
+			["i-2", 15],
+		]);
+	});
+
 	it("ノート: タスク管理のデータ・tmp・template・隠しパスを除き、その日に変えたものを新しい順。作った日なら created", () => {
 		const day = (h: number) => new Date(2026, 10, 20, h).getTime();
 		expect(isClosingNote("daily/2026/11/2026-11-20.md")).toBe(false);

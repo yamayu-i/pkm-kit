@@ -175,6 +175,25 @@ describe("summary", () => {
 		expect(text).toMatch(/- \d\d:\d\d–\d\d:\d\d（45m） \[i-1 送る\]\(issue\/i-1\.md\)/);
 	});
 
+	it("worklog の行の時間は按分後の分。時刻は記録どおり（ADR-0271）", () => {
+		const index = new TaskIndex(
+			data({
+				issues: [issue("i-1", { summary: "送る" }), issue("i-2", { summary: "確認" })],
+				worklogs: [
+					log("a", "i-1", "2026-10-31T10:00:00+09:00", "2026-10-31T11:00:00+09:00"),
+					log("b", "i-2", "2026-10-31T10:30:00+09:00", "2026-10-31T11:00:00+09:00"),
+					// 動いている記録も按分に入る（行には書かない）
+					log("c", "i-2", "2026-10-31T12:00:00+09:00", null),
+				],
+			}),
+		);
+		const now = Date.parse("2026-10-31T13:00:00+09:00");
+		const text = boardSummary(index, "2026-10-31", emptyBoard(), now);
+		expect(text).toMatch(/- \d\d:\d\d–\d\d:\d\d（45m） \[i-1 送る\]/);
+		expect(text).toMatch(/- \d\d:\d\d–\d\d:\d\d（15m） \[i-2 確認\]/);
+		expect(text.match(/\[i-2 確認\]/g)).toHaveLength(1);
+	});
+
 	it("節を置き換える。なければ末尾に足す。frontmatter は触らない", () => {
 		const s = "## Task board\n\n- new\n";
 		expect(upsertSummary("---\na: 1\n---\nメモ\n", s)).toBe("---\na: 1\n---\nメモ\n\n## Task board\n\n- new\n");
