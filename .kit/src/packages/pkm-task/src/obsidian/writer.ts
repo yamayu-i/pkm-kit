@@ -4,7 +4,8 @@ import { TFile, normalizePath, parseYaml, type App } from "obsidian";
 import { dailyNotePath, emptyBoard } from "../core/board";
 import { boardLogPath, newBoardLogId, nextBoardAt, serializeBoardLogEntry, type BoardOp } from "../core/board-log";
 import { closeBoardNote } from "../core/board-note";
-import { DEFAULT_REVIEW_TEMPLATE, insertReviewTemplate, REVIEW_SNIPPET_PATHS, snippetBody, templateMarker } from "../core/review-template";
+import { insertReviewTemplate, templateMarker } from "../core/review-template";
+import { readReviewTemplate } from "../../../shared/src/daily-review.ts";
 import type { RoutinePatch } from "../core/routine-order";
 import { unstarOps } from "../core/board-lanes";
 import { localDateTime, localToday, type LocalDate } from "../core/dates";
@@ -591,17 +592,7 @@ export class TaskWriter {
 
 	/** 振り返りの型。その Vault のスニペット → 上流の既定 → 組み込みの既定の順（ADR-0060, 0206）。隠しパスも読めるよう adapter で読む */
 	private async reviewTemplate(): Promise<string> {
-		const { adapter } = this.app.vault;
-		for (const path of REVIEW_SNIPPET_PATHS) {
-			try {
-				if (!(await adapter.exists(path))) continue;
-				const body = snippetBody(await adapter.read(path));
-				if (body) return body;
-			} catch {
-				// 読めなければ次へ
-			}
-		}
-		return DEFAULT_REVIEW_TEMPLATE;
+		return readReviewTemplate(this.app.vault.adapter);
 	}
 
 	/** routine の category と order を書く（一覧のドラッグ。ADR-0206）。category の null は欄ごと消す（default） */

@@ -133,4 +133,5 @@
 | [0262](0262-daily-plan-once-and-next-in-organize.md) | 承認 | Today の段取りを朝 1 回にし、日中は Organize から Next を選べるようにする |
 | [0264](0264-copy-identifier.md) | 承認 | 独自のヘッダーを持つノートに、AI に渡せる識別子をコピーするボタンとコマンドを置く |
 | [0273](0273-planner-next-and-calendar.md) | 提案 | Projects を Planner にし、Next の Project と単発の issue を Next と Calendar の枠で計画する |
+| [0271](0271-daily-share-copy.md) | 承認 | デイリーノートの振り返りとタスクの要約を、共有用の平文でコピーする |
 <!-- adr-index:end -->

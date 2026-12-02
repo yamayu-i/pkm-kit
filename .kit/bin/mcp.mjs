@@ -8652,6 +8652,13 @@ function prorateEffort(intervals, now) {
   }
   return result;
 }
+function prorateEach(intervals, now) {
+  const result = prorateEffort(
+    intervals.map((iv, i) => ({ ...iv, taskId: String(i) })),
+    now
+  );
+  return intervals.map((_, i) => result.get(String(i)) ?? 0);
+}
 
 // src/core/index.ts
 var INACTIVE_STATUSES = ["closed", "canceled", "someday"];
@@ -9896,6 +9903,22 @@ var import_yaml2 = __toESM(require_dist(), 1);
 import { existsSync, mkdirSync, readFileSync as readFileSync2, writeFileSync } from "node:fs";
 import { dirname, resolve, sep as sep2 } from "node:path";
 
+// ../shared/src/daily-review.ts
+var TASK_BOARD_SECTION = "## Task board";
+var REVIEW_SNIPPET = "daily-review.md";
+var REVIEW_SNIPPET_PATHS = [`template/snippet/${REVIEW_SNIPPET}`, `.kit/templates/snippet/${REVIEW_SNIPPET}`];
+var DEFAULT_REVIEW_TEMPLATE = "## \u65E5\u6B21\u632F\u308A\u8FD4\u308A\n\n### \u4F55\u3092\u3057\u305F\u304B\n- \n\n### Keep\n- \n\n### Problem \u2192 Try\n- \n\n---\n";
+var FRONTMATTER_RE4 = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+function snippetBody(text) {
+  const body = text.replace(FRONTMATTER_RE4, "").replace(/^(?:[ \t]*\r?\n)+/, "").replace(/\s+$/, "");
+  return body ? `${body}
+` : "";
+}
+function templateMarker(template) {
+  const lines = template.split(/\r?\n/).map((l) => l.trimEnd());
+  return lines.find((l) => /^#{1,6} /.test(l)) ?? lines.find((l) => l.trim() !== "") ?? null;
+}
+
 // ../shared/src/date-input.ts
 var MINUTES_PER_DAY = 24 * 60;
 
@@ -9912,8 +9935,24 @@ function formatMinutes(minutes) {
   return sign + (parts || "0m");
 }
 
+// ../shared/src/link-query.ts
+function escapeLinkText(text) {
+  return text.replace(/([\\[\]])/g, "\\$1");
+}
+function encodeLinkPath(path) {
+  return path.replace(/[ ()<>%]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+}
+function markdownLink(text, path, anchor) {
+  return `[${escapeLinkText(text)}](${encodeLinkPath(path)}${anchor ? `#${encodeLinkPath(anchor)}` : ""})`;
+}
+
+// src/core/link-search.ts
+function subLinkTarget(sub, parentSummary) {
+  return markdownLink(`${sub.parent}${parentSummary ? ` ${parentSummary}` : ""} \u203A ${sub.summary}`, sub.path, sub.id);
+}
+
 // src/core/summary.ts
-var SECTION = "## Task board";
+var SECTION = TASK_BOARD_SECTION;
 var THEMATIC_BREAK = /^ {0,3}-{3,}[ \t]*\r?$/;
 function hm(ms) {
   const d = new Date(ms);
@@ -9923,12 +9962,12 @@ function sameLocalDate(ms, date) {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` === date;
 }
-function boardSummary(index, date, board) {
+function boardSummary(index, date, board, now = Date.now()) {
   const link = (id) => {
     const issue = index.issues.get(id);
     if (issue) return `[${issue.id} ${issue.summary}](${issue.path})`;
     const sub = index.sub(id);
-    if (sub) return `[${sub.parent} \u203A ${sub.summary}](${sub.path})`;
+    if (sub) return subLinkTarget(sub, index.issues.get(sub.parent)?.summary ?? null);
     const routine = index.routines.get(id);
     return routine ? `[${routine.id} ${routine.summary}](${routine.path})` : id;
   };
@@ -9951,12 +9990,14 @@ function boardSummary(index, date, board) {
     }
     for (const [id, r] of routines) if (r === "canceled") lines.push(`- ${link(id)}\uFF08canceled\uFF09`);
   }
-  const logs = index.data.worklogs.filter((l) => sameLocalDate(l.fromMs, date) && l.toMs !== null).sort((a, b) => a.fromMs - b.fromMs);
+  const all = index.data.worklogs;
+  const prorated = prorateEach(all, now);
+  const logs = all.map((l, i) => ({ l, ms: prorated[i] })).filter(({ l }) => sameLocalDate(l.fromMs, date) && l.toMs !== null).sort((a, b) => a.l.fromMs - b.l.fromMs);
   if (logs.length > 0) {
     lines.push("", "### worklog", "");
-    for (const l of logs) {
+    for (const { l, ms } of logs) {
       const desc = l.description ? ` ${l.description}` : "";
-      lines.push(`- ${hm(l.fromMs)}\u2013${hm(l.toMs)}\uFF08${formatMinutes((l.toMs - l.fromMs) / 6e4)}\uFF09 ${link(l.sub ? `${l.taskId}#${l.sub}` : l.taskId)}${desc}`);
+      lines.push(`- ${hm(l.fromMs)}\u2013${hm(l.toMs)}\uFF08${formatMinutes(ms / 6e4)}\uFF09 ${link(l.sub ? `${l.taskId}#${l.sub}` : l.taskId)}${desc}`);
     }
   }
   return `${lines.join("\n")}
@@ -9996,25 +10037,10 @@ function insertAfterSection(lines, marker, summary) {
 }
 
 // src/core/board-note.ts
-function closeBoardNote(text, date, index, board, reviewMarker = null) {
+function closeBoardNote(text, date, index, board, reviewMarker = null, now = Date.now()) {
   if (!isLocalDate(date)) throw new Error("\u65E5\u4ED8\u304C\u4E0D\u6B63\u3067\u3059");
   if (/^(?:<{7}|={7}|>{7})(?: |\r?$)/m.test(text)) throw new Error("\u540C\u671F\u306E\u7AF6\u5408\u3092\u89E3\u6D88\u3057\u3066\u304B\u3089\u30DC\u30FC\u30C9\u3092\u7DE0\u3081\u3066\u304F\u3060\u3055\u3044");
-  return upsertSummary(text, boardSummary(index, date, board), reviewMarker);
-}
-
-// src/core/review-template.ts
-var REVIEW_SNIPPET = "daily-review.md";
-var REVIEW_SNIPPET_PATHS = [`template/snippet/${REVIEW_SNIPPET}`, `.kit/templates/snippet/${REVIEW_SNIPPET}`];
-var DEFAULT_REVIEW_TEMPLATE = "## \u65E5\u6B21\u632F\u308A\u8FD4\u308A\n\n### \u4F55\u3092\u3057\u305F\u304B\n- \n\n### Keep\n- \n\n### Problem \u2192 Try\n- \n\n---\n";
-var FRONTMATTER_RE4 = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
-function snippetBody(text) {
-  const body = text.replace(FRONTMATTER_RE4, "").replace(/^(?:[ \t]*\r?\n)+/, "").replace(/\s+$/, "");
-  return body ? `${body}
-` : "";
-}
-function templateMarker(template) {
-  const lines = template.split(/\r?\n/).map((l) => l.trimEnd());
-  return lines.find((l) => /^#{1,6} /.test(l)) ?? lines.find((l) => l.trim() !== "") ?? null;
+  return upsertSummary(text, boardSummary(index, date, board, now), reviewMarker);
 }
 
 // cli/vault-ops.ts

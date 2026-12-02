@@ -340,7 +340,8 @@ article > p, article > ul, article > ol, article > blockquote { max-width: var(-
 <ol>
 <li><a href="#surfaces-task-today-md">Today</a> の <a href="#surfaces-task-board-md">task board</a> の末尾の「Close board」を押す。<a href="#surfaces-task-closing-md">Closing の画面</a> に移り、右のペインにデイリーノートが開いて、本文の冒頭に振り返りの型が入る。0 時を過ぎても、締めの猶予の時刻（既定は 4 時）までは前日を締める（ボタンが <code>Close 11/23 MON</code> になる）</li>
 <li>Closing の画面で、closing の routine（振り返りなど）を片付け、その日のタスク（Closed / Not done / Waiting / Canceled）と、その日に作った・変えたノートを一覧で見ながら、デイリーノートに振り返りを書く。片付けたいタスクは、その場で status のボタンで閉じる。片付けなくてもよい（やらなかったものは Next に残る）</li>
-<li>「Finish closing」で記録を書く。未完了が残っていても押せる。デイリーノートの <code>## Task board</code> 節に、完了・持ち越し（片付けなかった未完了を含む）・worklog の要約がリンク付きで書かれる</li>
+<li>「Finish closing」で記録を書く。未完了が残っていても押せる。デイリーノートの <code>## Task board</code> 節に、完了・持ち越し（片付けなかった未完了を含む）・worklog の要約がリンク付きで書かれる。worklog の時間は、重なった記録を按分した分</li>
+<li>ほかの人に共有するときは、デイリーノートのヘッダーの「Copy for sharing」で、振り返りと <code>## Task board</code> の節だけを平文（リンクと ID を除き、サブは親の下に下げた箇条書き）でコピーする（<a href="https://github.com/yamayu-i/pkm-kit/blob/main/.kit/src/docs/adr/0271-daily-share-copy.md">ADR-0271</a>）</li>
 <li>締めなくても困らない。締めなかったボードを催促しない。前の日の未完了は、Next（Pick）と Calendar の Missed から選べる</li>
 <li>AI と振り返るときは、task-coach が持ち越しを片付けてボードを締め、振り返りをデイリーノートの末尾に追記する（<a href="#surfaces-task-mcp-md">MCP と task-coach</a>）</li>
 </ol>

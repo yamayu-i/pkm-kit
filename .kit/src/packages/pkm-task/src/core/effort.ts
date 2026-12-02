@@ -41,3 +41,12 @@ export function prorateEffort(intervals: readonly EffortInterval[], now: number)
 	}
 	return result;
 }
+
+/** 区間 1 つずつの按分後の長さ（ミリ秒。並びは入力と同じ）。同じタスクの区間も別々に数える（ADR-0271 の worklog の行） */
+export function prorateEach(intervals: readonly Omit<EffortInterval, "taskId">[], now: number): number[] {
+	const result = prorateEffort(
+		intervals.map((iv, i) => ({ ...iv, taskId: String(i) })),
+		now,
+	);
+	return intervals.map((_, i) => result.get(String(i)) ?? 0);
+}
