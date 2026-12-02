@@ -2512,6 +2512,13 @@ function prorateEffort(intervals, now) {
   }
   return result;
 }
+function prorateEach(intervals, now) {
+  const result = prorateEffort(
+    intervals.map((iv, i3) => ({ ...iv, taskId: String(i3) })),
+    now
+  );
+  return intervals.map((_2, i3) => result.get(String(i3)) ?? 0);
+}
 
 // src/core/index.ts
 function emptyVaultData() {
@@ -8306,6 +8313,9 @@ function issueLink(issue) {
 function subLink(sub) {
   return markdownLink(`${sub.key} ${sub.summary}`, sub.path, sub.id);
 }
+function subLinkTarget(sub, parentSummary) {
+  return markdownLink(`${sub.parent}${parentSummary ? ` ${parentSummary}` : ""} \u203A ${sub.summary}`, sub.path, sub.id);
+}
 function memberLink(member) {
   return markdownLink(member.nickname, member.path);
 }
@@ -8600,13 +8610,15 @@ function itemStatus(board, item) {
   if (item.kind === "sub") return item.sub.status;
   return board.routines[item.routine.id] ?? "open";
 }
-function workedMinutes(index, date) {
+function workedMinutes(index, date, now = Date.now()) {
   const out = /* @__PURE__ */ new Map();
-  for (const l3 of index.data.worklogs) {
-    if (l3.toMs === null || localDateOf2(l3.fromMs) !== date) continue;
+  const logs = index.data.worklogs;
+  const prorated = prorateEach(logs, now);
+  logs.forEach((l3, i3) => {
+    if (l3.toMs === null || localDateOf2(l3.fromMs) !== date) return;
     const key = workKey(l3);
-    out.set(key, (out.get(key) ?? 0) + (l3.toMs - l3.fromMs) / 6e4);
-  }
+    out.set(key, (out.get(key) ?? 0) + prorated[i3] / 6e4);
+  });
   return out;
 }
 function closingGroups(index, date, board, graceHour = 0) {
@@ -9172,8 +9184,35 @@ function subCalendarPeriodError(before, patch) {
 // src/obsidian/writer.ts
 var import_obsidian24 = require("obsidian");
 
+// ../shared/src/daily-review.ts
+var TASK_BOARD_SECTION = "## Task board";
+var REVIEW_SNIPPET = "daily-review.md";
+var REVIEW_SNIPPET_PATHS = [`template/snippet/${REVIEW_SNIPPET}`, `.kit/templates/snippet/${REVIEW_SNIPPET}`];
+var DEFAULT_REVIEW_TEMPLATE = "## \u65E5\u6B21\u632F\u308A\u8FD4\u308A\n\n### \u4F55\u3092\u3057\u305F\u304B\n- \n\n### Keep\n- \n\n### Problem \u2192 Try\n- \n\n---\n";
+var FRONTMATTER_RE3 = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+function snippetBody(text) {
+  const body = text.replace(FRONTMATTER_RE3, "").replace(/^(?:[ \t]*\r?\n)+/, "").replace(/\s+$/, "");
+  return body ? `${body}
+` : "";
+}
+function templateMarker(template) {
+  const lines = template.split(/\r?\n/).map((l3) => l3.trimEnd());
+  return lines.find((l3) => /^#{1,6} /.test(l3)) ?? lines.find((l3) => l3.trim() !== "") ?? null;
+}
+async function readReviewTemplate(adapter) {
+  for (const path of REVIEW_SNIPPET_PATHS) {
+    try {
+      if (!await adapter.exists(path)) continue;
+      const body = snippetBody(await adapter.read(path));
+      if (body) return body;
+    } catch {
+    }
+  }
+  return DEFAULT_REVIEW_TEMPLATE;
+}
+
 // src/core/summary.ts
-var SECTION = "## Task board";
+var SECTION = TASK_BOARD_SECTION;
 var THEMATIC_BREAK = /^ {0,3}-{3,}[ \t]*\r?$/;
 function hm(ms) {
   const d3 = new Date(ms);
@@ -9183,12 +9222,12 @@ function sameLocalDate(ms, date) {
   const d3 = new Date(ms);
   return `${d3.getFullYear()}-${String(d3.getMonth() + 1).padStart(2, "0")}-${String(d3.getDate()).padStart(2, "0")}` === date;
 }
-function boardSummary(index, date, board) {
+function boardSummary(index, date, board, now = Date.now()) {
   const link = (id) => {
     const issue = index.issues.get(id);
     if (issue) return `[${issue.id} ${issue.summary}](${issue.path})`;
     const sub = index.sub(id);
-    if (sub) return `[${sub.parent} \u203A ${sub.summary}](${sub.path})`;
+    if (sub) return subLinkTarget(sub, index.issues.get(sub.parent)?.summary ?? null);
     const routine = index.routines.get(id);
     return routine ? `[${routine.id} ${routine.summary}](${routine.path})` : id;
   };
@@ -9211,12 +9250,14 @@ function boardSummary(index, date, board) {
     }
     for (const [id, r3] of routines) if (r3 === "canceled") lines.push(`- ${link(id)}\uFF08canceled\uFF09`);
   }
-  const logs = index.data.worklogs.filter((l3) => sameLocalDate(l3.fromMs, date) && l3.toMs !== null).sort((a3, b2) => a3.fromMs - b2.fromMs);
+  const all = index.data.worklogs;
+  const prorated = prorateEach(all, now);
+  const logs = all.map((l3, i3) => ({ l: l3, ms: prorated[i3] })).filter(({ l: l3 }) => sameLocalDate(l3.fromMs, date) && l3.toMs !== null).sort((a3, b2) => a3.l.fromMs - b2.l.fromMs);
   if (logs.length > 0) {
     lines.push("", "### worklog", "");
-    for (const l3 of logs) {
+    for (const { l: l3, ms } of logs) {
       const desc = l3.description ? ` ${l3.description}` : "";
-      lines.push(`- ${hm(l3.fromMs)}\u2013${hm(l3.toMs)}\uFF08${formatMinutes((l3.toMs - l3.fromMs) / 6e4)}\uFF09 ${link(l3.sub ? `${l3.taskId}#${l3.sub}` : l3.taskId)}${desc}`);
+      lines.push(`- ${hm(l3.fromMs)}\u2013${hm(l3.toMs)}\uFF08${formatMinutes(ms / 6e4)}\uFF09 ${link(l3.sub ? `${l3.taskId}#${l3.sub}` : l3.taskId)}${desc}`);
     }
   }
   return `${lines.join("\n")}
@@ -9256,30 +9297,18 @@ function insertAfterSection(lines, marker, summary) {
 }
 
 // src/core/board-note.ts
-function closeBoardNote(text, date, index, board, reviewMarker = null) {
+function closeBoardNote(text, date, index, board, reviewMarker = null, now = Date.now()) {
   if (!isLocalDate(date)) throw new Error("\u65E5\u4ED8\u304C\u4E0D\u6B63\u3067\u3059");
   if (/^(?:<{7}|={7}|>{7})(?: |\r?$)/m.test(text)) throw new Error("\u540C\u671F\u306E\u7AF6\u5408\u3092\u89E3\u6D88\u3057\u3066\u304B\u3089\u30DC\u30FC\u30C9\u3092\u7DE0\u3081\u3066\u304F\u3060\u3055\u3044");
-  return upsertSummary(text, boardSummary(index, date, board), reviewMarker);
+  return upsertSummary(text, boardSummary(index, date, board, now), reviewMarker);
 }
 
 // src/core/review-template.ts
-var REVIEW_SNIPPET = "daily-review.md";
-var REVIEW_SNIPPET_PATHS = [`template/snippet/${REVIEW_SNIPPET}`, `.kit/templates/snippet/${REVIEW_SNIPPET}`];
-var DEFAULT_REVIEW_TEMPLATE = "## \u65E5\u6B21\u632F\u308A\u8FD4\u308A\n\n### \u4F55\u3092\u3057\u305F\u304B\n- \n\n### Keep\n- \n\n### Problem \u2192 Try\n- \n\n---\n";
-var FRONTMATTER_RE3 = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
-function snippetBody(text) {
-  const body = text.replace(FRONTMATTER_RE3, "").replace(/^(?:[ \t]*\r?\n)+/, "").replace(/\s+$/, "");
-  return body ? `${body}
-` : "";
-}
-function templateMarker(template) {
-  const lines = template.split(/\r?\n/).map((l3) => l3.trimEnd());
-  return lines.find((l3) => /^#{1,6} /.test(l3)) ?? lines.find((l3) => l3.trim() !== "") ?? null;
-}
+var FRONTMATTER_RE4 = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
 function insertReviewTemplate(text, template) {
   const marker = templateMarker(template);
   if (marker === null) return text;
-  const fm = FRONTMATTER_RE3.exec(text);
+  const fm = FRONTMATTER_RE4.exec(text);
   const head = fm ? fm[0] : "";
   const body = text.slice(head.length);
   if (body.split(/\r?\n/).some((l3) => l3.trimEnd() === marker)) return text;
@@ -10007,16 +10036,7 @@ var TaskWriter = class {
   }
   /** 振り返りの型。その Vault のスニペット → 上流の既定 → 組み込みの既定の順（ADR-0060, 0206）。隠しパスも読めるよう adapter で読む */
   async reviewTemplate() {
-    const { adapter } = this.app.vault;
-    for (const path of REVIEW_SNIPPET_PATHS) {
-      try {
-        if (!await adapter.exists(path)) continue;
-        const body = snippetBody(await adapter.read(path));
-        if (body) return body;
-      } catch {
-      }
-    }
-    return DEFAULT_REVIEW_TEMPLATE;
+    return readReviewTemplate(this.app.vault.adapter);
   }
   /** routine の category と order を書く（一覧のドラッグ。ADR-0206）。category の null は欄ごと消す（default） */
   async updateRoutines(patches) {

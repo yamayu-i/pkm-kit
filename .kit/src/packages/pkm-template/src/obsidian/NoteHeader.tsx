@@ -5,6 +5,7 @@ import { openInNotePane } from "../../../shared/src/list-pane.ts";
 import { parseEdit, type EditField, type HeaderEdit } from "../core/note-edit";
 import type { HeaderModel, HeaderValue } from "../core/note-header";
 import { WEEKDAYS } from "../core/note-title";
+import { COPY_FOR_SHARING_LABEL, copyDailyShare } from "./daily-share";
 import { Icon } from "./Icon";
 
 function Value({ app, v }: { app: App; v: HeaderValue }) {
@@ -141,6 +142,21 @@ function CopyIdentifierButton({ path }: { path: string }) {
 	);
 }
 
+/** デイリーノートの振り返りとタスクの要約を、共有用の平文でコピーするボタン(ADR-0271)。識別子のコピーの隣に置く */
+function CopyForSharingButton({ app, path }: { app: App; path: string }) {
+	return (
+		<button
+			type="button"
+			class="vt-tpl-icon-button vt-tpl-copy-share"
+			aria-label={COPY_FOR_SHARING_LABEL}
+			title={COPY_FOR_SHARING_LABEL}
+			onClick={() => void copyDailyShare(app, path)}
+		>
+			<Icon name="clipboard-list" />
+		</button>
+	);
+}
+
 /** ノートのヘッダー(ADR-0026)。note・source・wiki のページは、表示している項目をその場で直せる(ADR-0238)。daily は右に日曜始まりの 7 枠を出す */
 export function NoteHeader({ app, model, path }: { app: App; model: HeaderModel; path: string | null }) {
 	// 同時に直すのは 1 項目だけ
@@ -164,6 +180,7 @@ export function NoteHeader({ app, model, path }: { app: App; model: HeaderModel;
 						<div class="vt-tpl-note-title">{model.title}</div>
 						{titleEdit && <EditButton field="title" onClick={() => setEditing("title")} />}
 						{path !== null && <CopyIdentifierButton path={path} />}
+						{path !== null && model.weekday !== null && <CopyForSharingButton app={app} path={path} />}
 					</div>
 				)}
 				{model.weekday !== null && (

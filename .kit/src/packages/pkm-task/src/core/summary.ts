@@ -1,9 +1,12 @@
+import { TASK_BOARD_SECTION } from "../../../shared/src/daily-review.ts";
+import { prorateEach } from "./effort";
 import { formatMinutes } from "./format";
+import { subLinkTarget } from "./link-search";
 import type { TaskIndex } from "./index";
 import type { BoardState } from "./board";
 import type { LocalDate } from "./dates";
 
-const SECTION = "## Task board";
+const SECTION = TASK_BOARD_SECTION;
 const THEMATIC_BREAK = /^ {0,3}-{3,}[ \t]*\r?$/;
 
 function hm(ms: number): string {
@@ -16,13 +19,16 @@ function sameLocalDate(ms: number, date: LocalDate): boolean {
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` === date;
 }
 
-/** ボードを締めたときにデイリーノートへ書く要約（ADR-0009）。リンクは Vault ルートからのパス */
-export function boardSummary(index: TaskIndex, date: LocalDate, board: BoardState): string {
+/**
+ * ボードを締めたときにデイリーノートへ書く要約（ADR-0009）。リンクは Vault ルートからのパス。
+ * サブは `#<サブの id>` 付きで、文字は `i-12 親の題 › サブの題`。worklog の行の時間は按分後（ADR-0271）
+ */
+export function boardSummary(index: TaskIndex, date: LocalDate, board: BoardState, now = Date.now()): string {
 	const link = (id: string) => {
 		const issue = index.issues.get(id);
 		if (issue) return `[${issue.id} ${issue.summary}](${issue.path})`;
 		const sub = index.sub(id);
-		if (sub) return `[${sub.parent} › ${sub.summary}](${sub.path})`;
+		if (sub) return subLinkTarget(sub, index.issues.get(sub.parent)?.summary ?? null);
 		const routine = index.routines.get(id);
 		return routine ? `[${routine.id} ${routine.summary}](${routine.path})` : id;
 	};
@@ -47,12 +53,18 @@ export function boardSummary(index: TaskIndex, date: LocalDate, board: BoardStat
 		}
 		for (const [id, r] of routines) if (r === "canceled") lines.push(`- ${link(id)}（canceled）`);
 	}
-	const logs = index.data.worklogs.filter((l) => sameLocalDate(l.fromMs, date) && l.toMs !== null).sort((a, b) => a.fromMs - b.fromMs);
+	// 按分はほかの日の記録と動いている記録も入れて求める（ほかの画面の実績と同じ。ADR-0005）
+	const all = index.data.worklogs;
+	const prorated = prorateEach(all, now);
+	const logs = all
+		.map((l, i) => ({ l, ms: prorated[i]! }))
+		.filter(({ l }) => sameLocalDate(l.fromMs, date) && l.toMs !== null)
+		.sort((a, b) => a.l.fromMs - b.l.fromMs);
 	if (logs.length > 0) {
 		lines.push("", "### worklog", "");
-		for (const l of logs) {
+		for (const { l, ms } of logs) {
 			const desc = l.description ? ` ${l.description}` : "";
-			lines.push(`- ${hm(l.fromMs)}–${hm(l.toMs!)}（${formatMinutes((l.toMs! - l.fromMs) / 60_000)}） ${link(l.sub ? `${l.taskId}#${l.sub}` : l.taskId)}${desc}`);
+			lines.push(`- ${hm(l.fromMs)}–${hm(l.toMs!)}（${formatMinutes(ms / 60_000)}） ${link(l.sub ? `${l.taskId}#${l.sub}` : l.taskId)}${desc}`);
 		}
 	}
 	return `${lines.join("\n")}\n`;
