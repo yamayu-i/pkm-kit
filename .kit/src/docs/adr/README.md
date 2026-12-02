@@ -132,4 +132,5 @@
 | [0260](0260-shortcuts-note.md) | 承認 | Tasks サイドバーをやめ、View へのボタンと自由なリンクを持つショートカットノートをリボンから開く |
 | [0262](0262-daily-plan-once-and-next-in-organize.md) | 承認 | Today の段取りを朝 1 回にし、日中は Organize から Next を選べるようにする |
 | [0264](0264-copy-identifier.md) | 承認 | 独自のヘッダーを持つノートに、AI に渡せる識別子をコピーするボタンとコマンドを置く |
+| [0273](0273-planner-next-and-calendar.md) | 提案 | Projects を Planner にし、Next の Project と単発の issue を Next と Calendar の枠で計画する |
 <!-- adr-index:end -->
