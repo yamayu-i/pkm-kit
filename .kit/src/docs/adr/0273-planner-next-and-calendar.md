@@ -1,6 +1,6 @@
 # ADR-0273: Projects を Planner にし、Next の Project と単発の issue を Next と Calendar の枠で計画する
 
-- 状態: 提案
+- 状態: 承認
 - 日付: 2026-12-02
 
 ## 背景

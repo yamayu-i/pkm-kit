@@ -116,7 +116,7 @@
 | [0226](0226-closing-date-across-midnight.md) | 承認 | 締めの日付を Close board で決め、夜中の 0 時から決めた時刻までは前日を締める |
 | [0228](0228-date-time-input-language.md) | 承認 | 日付・時刻・期間の入力を 1 つの書き方（入力言語）にまとめる |
 | [0230](0230-input-language-help.md) | 提案 | 入力言語の書き方を、入力欄の横の ? から開く説明画面で見せる |
-| [0231](0231-projects-timeline-and-load.md) | 承認（一部置換: 0255） | Project を横断するタイムライン（Projects）と、見積もりの入れやすさ・負荷の見通し |
+| [0231](0231-projects-timeline-and-load.md) | 承認（一部置換: 0255, 0273） | Project を横断するタイムライン（Projects）と、見積もりの入れやすさ・負荷の見通し |
 | [0234](0234-routine-missed-carry.md) | 承認 | 積み残したら今日やる routine を、今日のボードに持ち越す（missed: carry） |
 | [0238](0238-note-header-inline-edit.md) | 承認 | note・source・wiki のヘッダーで、表示している項目をその場で編集する |
 | [0239](0239-sub-card-title-edit-button.md) | 承認 | 本文のサブのカードの題は、題の横の編集アイコンボタンでその場で直す |
@@ -132,6 +132,6 @@
 | [0260](0260-shortcuts-note.md) | 承認 | Tasks サイドバーをやめ、View へのボタンと自由なリンクを持つショートカットノートをリボンから開く |
 | [0262](0262-daily-plan-once-and-next-in-organize.md) | 承認 | Today の段取りを朝 1 回にし、日中は Organize から Next を選べるようにする |
 | [0264](0264-copy-identifier.md) | 承認 | 独自のヘッダーを持つノートに、AI に渡せる識別子をコピーするボタンとコマンドを置く |
-| [0273](0273-planner-next-and-calendar.md) | 提案 | Projects を Planner にし、Next の Project と単発の issue を Next と Calendar の枠で計画する |
 | [0271](0271-daily-share-copy.md) | 承認 | デイリーノートの振り返りとタスクの要約を、共有用の平文でコピーする |
+| [0273](0273-planner-next-and-calendar.md) | 承認 | Projects を Planner にし、Next の Project と単発の issue を Next と Calendar の枠で計画する |
 <!-- adr-index:end -->
