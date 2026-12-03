@@ -1,5 +1,6 @@
 /** Vault の中の HTML を読み取り専用で表示する View（ADR-0037） */
-import { FileView, Notice, TFile, type WorkspaceLeaf } from "obsidian";
+import { FileView, Notice, TFile, type Menu, type WorkspaceLeaf } from "obsidian";
+import { addFileActions } from "../../../shared/src/file-menu.ts";
 import { HTML_EXTENSIONS, isSlideDeck, MAX_IMAGE_BYTES } from "../core/policy.ts";
 import { browserIcon, openHtmlInBrowser } from "./open-external.ts";
 import { slideLiveVars, tokenVarNames } from "../core/live-vars.ts";
@@ -67,6 +68,14 @@ export class HtmlView extends FileView {
 
 	/** ブラウザで開くボタン（ADR-0253。スライドは ADR-0117）。ファイルごとにアイコンが変わるので付け直す */
 	private browserAction: HTMLElement | null = null;
+
+	/** タブの「…」とタブの見出しのメニューに、改名とパスのコピー（ADR-0275）。Markdown と違い、この View は題を押して改名できない */
+	override onPaneMenu(menu: Menu, source: string): void {
+		super.onPaneMenu(menu, source);
+		if (!this.file) return;
+		menu.addSeparator();
+		addFileActions(menu, this.app, this.file);
+	}
 
 	override async onLoadFile(file: TFile): Promise<void> {
 		this.browserAction?.remove();

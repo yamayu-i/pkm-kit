@@ -1,5 +1,7 @@
-/** tmp/ のファイルの一覧 View（ADR-0045）。Markdown 以外も出し、開く・消す */
-import { Notice, Platform, TFile, type App } from "obsidian";
+/** tmp/ のファイルの一覧 View（ADR-0045）。Markdown 以外も出し、開く。行の「…」から改名・パスのコピー・削除（ADR-0275） */
+import { Menu, Notice, Platform, TFile, type App } from "obsidian";
+import { addFileActions } from "../../../shared/src/file-menu.ts";
+import { Icon } from "../obsidian/Icon";
 import { openInNotePane } from "../../../shared/src/list-pane.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { collectTmpEntries, filterTmpEntries, formatModified, formatSize, isTmpPath, openableInObsidian, sortTmpEntries, type SortOrder, type TmpEntry, type TmpSortKey } from "../core/tmp-list";
@@ -44,6 +46,18 @@ export function TmpListView({ app }: { app: App }) {
 		const withDefault = app as WithDefaultApp;
 		if (Platform.isDesktopApp && typeof withDefault.openWithDefaultApp === "function") withDefault.openWithDefaultApp(file.path);
 		else new Notice(`${entry.name} は Obsidian で開けません`);
+	};
+
+	const more = (e: MouseEvent, entry: TmpEntry) => {
+		e.preventDefault();
+		e.stopPropagation();
+		const file = app.vault.getFileByPath(entry.path);
+		if (!file) return;
+		const menu = new Menu();
+		addFileActions(menu, app, file);
+		menu.addSeparator();
+		menu.addItem((i) => i.setTitle("Delete").setIcon("trash-2").setWarning(true).onClick(() => remove(entry)));
+		menu.showAtMouseEvent(e);
 	};
 
 	const remove = (entry: TmpEntry) => {
@@ -92,8 +106,8 @@ export function TmpListView({ app }: { app: App }) {
 								<td class="vt-tpl-nowrap">{formatModified(e.mtime)}</td>
 								<td class="vt-tpl-nowrap">{formatSize(e.size)}</td>
 								<td>
-									<button type="button" class="vt-tpl-delete" aria-label={`Delete ${e.name}`} onClick={() => remove(e)}>
-										Delete
+									<button type="button" class="vt-tpl-more" aria-label={`More for ${e.name}`} onClick={(ev) => more(ev, e)}>
+										<Icon name="more-horizontal" />
 									</button>
 								</td>
 							</tr>

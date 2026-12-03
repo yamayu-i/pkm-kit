@@ -23,7 +23,7 @@ __export(main_exports, {
   default: () => PkmTemplatePlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian20 = require("obsidian");
+var import_obsidian21 = require("obsidian");
 
 // ../shared/src/identifier.ts
 var TASK_TYPES = /* @__PURE__ */ new Set(["issue", "routine", "member", "preset"]);
@@ -3992,11 +3992,117 @@ var NoteListView = make(SPECS.note);
 var SourceListView = make(SPECS.source);
 
 // src/views/TmpListView.tsx
-var import_obsidian19 = require("obsidian");
+var import_obsidian20 = require("obsidian");
+
+// ../shared/src/file-menu.ts
+var import_obsidian18 = require("obsidian");
+
+// ../shared/src/file-actions.ts
+var BAD_CHARS2 = /[\\/:*?"<>|#^[\]]/;
+function fileNameError(name) {
+  if (name === "") return "\u540D\u524D\u3092\u5165\u308C\u3066\u304F\u3060\u3055\u3044";
+  if (BAD_CHARS2.test(name)) return '\u540D\u524D\u306B \\ / : * ? " < > | # ^ [ ] \u306F\u4F7F\u3048\u307E\u305B\u3093';
+  if (name.startsWith(".")) return "\u540D\u524D\u3092 . \u3067\u59CB\u3081\u308B\u3068\u3001\u96A0\u3057\u30D5\u30A1\u30A4\u30EB\u306B\u306A\u308A\u307E\u3059";
+  return null;
+}
+function fileRenameTarget(path, name, exists) {
+  const bad = fileNameError(name);
+  if (bad !== null) return { error: bad };
+  const slash = path.lastIndexOf("/");
+  const next = slash === -1 ? name : `${path.slice(0, slash + 1)}${name}`;
+  if (next === path) return { error: "\u540C\u3058\u540D\u524D\u3067\u3059" };
+  if (next.toLowerCase() !== path.toLowerCase() && exists(next)) return { error: `${next} \u304C\u3059\u3067\u306B\u3042\u308A\u307E\u3059` };
+  return { path: next };
+}
+function stemEnd(name) {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? dot : name.length;
+}
+var RENAME_LABEL = "Rename\u2026";
+var COPY_VAULT_PATH_LABEL = "Copy vault path";
+var COPY_ABSOLUTE_PATH_LABEL = "Copy absolute path";
+
+// ../shared/src/file-menu.ts
+function absolutePathOf(app, path) {
+  const adapter = app.vault.adapter;
+  return adapter instanceof import_obsidian18.FileSystemAdapter ? adapter.getFullPath(path) : null;
+}
+function copy(text2) {
+  void copyIdentifier(text2, navigator.clipboard, (m3) => new import_obsidian18.Notice(m3));
+}
+function addFileActions(menu, app, file) {
+  menu.addItem((i3) => i3.setTitle(RENAME_LABEL).setIcon("pencil").onClick(() => new RenameFileModal(app, file).open()));
+  menu.addItem((i3) => i3.setTitle(COPY_VAULT_PATH_LABEL).setIcon("copy").onClick(() => copy(file.path)));
+  const absolute = absolutePathOf(app, file.path);
+  if (absolute !== null) menu.addItem((i3) => i3.setTitle(COPY_ABSOLUTE_PATH_LABEL).setIcon("clipboard-copy").onClick(() => copy(absolute)));
+}
+var RenameFileModal = class extends import_obsidian18.Modal {
+  file;
+  constructor(app, file) {
+    super(app);
+    this.file = file;
+    registerCloseKey(this);
+  }
+  onOpen() {
+    this.setTitle("Rename file");
+    this.contentEl.addClass("vt-ui");
+    const file = this.file;
+    let value = file.name;
+    const exists = (p3) => this.app.vault.getAbstractFileByPath(p3) !== null;
+    const check = () => {
+      const target = fileRenameTarget(file.path, value, exists);
+      return "error" in target ? target.error : null;
+    };
+    const HINT = "File name, including the extension";
+    const hint = createEl("p", { cls: "setting-item-description", text: HINT });
+    let button = null;
+    const update = () => {
+      const error = value === file.name ? null : check();
+      hint.setText(error ?? HINT);
+      hint.toggleClass("mod-warning", error !== null);
+      if (button) button.disabled = value === file.name || error !== null;
+    };
+    const run = async () => {
+      const target = fileRenameTarget(file.path, value, exists);
+      if ("error" in target) return;
+      try {
+        await this.app.fileManager.renameFile(file, target.path);
+        this.close();
+      } catch (e3) {
+        new import_obsidian18.Notice(`\u540D\u524D\u3092\u5909\u3048\u3089\u308C\u307E\u305B\u3093\u3067\u3057\u305F: ${e3 instanceof Error ? e3.message : String(e3)}`);
+      }
+    };
+    new import_obsidian18.Setting(this.contentEl).setName("Name").addText((text2) => {
+      text2.setValue(value).onChange((v3) => {
+        value = v3.trim();
+        update();
+      });
+      text2.inputEl.addEventListener("keydown", (e3) => {
+        if (e3.key === "Enter" && !e3.isComposing) {
+          e3.preventDefault();
+          void run();
+        }
+      });
+      window.setTimeout(() => {
+        text2.inputEl.focus();
+        text2.inputEl.setSelectionRange(0, stemEnd(value));
+      }, 0);
+    });
+    this.contentEl.appendChild(hint);
+    new import_obsidian18.Setting(this.contentEl).addButton((b2) => b2.setButtonText("Cancel").onClick(() => this.close())).addButton((b2) => {
+      button = b2.buttonEl;
+      b2.setButtonText("Rename").setCta().onClick(() => void run());
+    });
+    update();
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
 
 // src/obsidian/ConfirmDeleteModal.ts
-var import_obsidian18 = require("obsidian");
-var ConfirmDeleteModal = class extends import_obsidian18.Modal {
+var import_obsidian19 = require("obsidian");
+var ConfirmDeleteModal = class extends import_obsidian19.Modal {
   constructor(app, path, onConfirm) {
     super(app);
     this.path = path;
@@ -4008,7 +4114,7 @@ var ConfirmDeleteModal = class extends import_obsidian18.Modal {
   onOpen() {
     this.setTitle("Delete file");
     this.contentEl.createEl("p", { text: `${this.path} \u3092\u524A\u9664\u3057\u307E\u3059\uFF08Obsidian \u306E\u300C\u524A\u9664\u3057\u305F\u30D5\u30A1\u30A4\u30EB\u300D\u306E\u8A2D\u5B9A\u306B\u5F93\u3044\u307E\u3059\uFF09\u3002` });
-    new import_obsidian18.Setting(this.contentEl).addButton(
+    new import_obsidian19.Setting(this.contentEl).addButton(
       (b2) => b2.setButtonText("Delete").setWarning().onClick(() => {
         this.close();
         this.onConfirm();
@@ -4044,20 +4150,31 @@ function TmpListView({ app }) {
     const file = app.vault.getFileByPath(entry.path);
     if (!file) return;
     if (openableInObsidian(entry.ext)) {
-      void openInNotePane(app.workspace, file, { newTab: false, phone: import_obsidian19.Platform.isPhone });
+      void openInNotePane(app.workspace, file, { newTab: false, phone: import_obsidian20.Platform.isPhone });
       return;
     }
     const withDefault = app;
-    if (import_obsidian19.Platform.isDesktopApp && typeof withDefault.openWithDefaultApp === "function") withDefault.openWithDefaultApp(file.path);
-    else new import_obsidian19.Notice(`${entry.name} \u306F Obsidian \u3067\u958B\u3051\u307E\u305B\u3093`);
+    if (import_obsidian20.Platform.isDesktopApp && typeof withDefault.openWithDefaultApp === "function") withDefault.openWithDefaultApp(file.path);
+    else new import_obsidian20.Notice(`${entry.name} \u306F Obsidian \u3067\u958B\u3051\u307E\u305B\u3093`);
+  };
+  const more = (e3, entry) => {
+    e3.preventDefault();
+    e3.stopPropagation();
+    const file = app.vault.getFileByPath(entry.path);
+    if (!file) return;
+    const menu = new import_obsidian20.Menu();
+    addFileActions(menu, app, file);
+    menu.addSeparator();
+    menu.addItem((i3) => i3.setTitle("Delete").setIcon("trash-2").setWarning(true).onClick(() => remove(entry)));
+    menu.showAtMouseEvent(e3);
   };
   const remove = (entry) => {
     new ConfirmDeleteModal(app, entry.path, () => {
       const file = app.vault.getAbstractFileByPath(entry.path);
-      if (!(file instanceof import_obsidian19.TFile)) return;
+      if (!(file instanceof import_obsidian20.TFile)) return;
       app.fileManager.trashFile(file).catch((e3) => {
         console.error("pkm-template: \u524A\u9664\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F", e3);
-        new import_obsidian19.Notice(`\u524A\u9664\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${e3 instanceof Error ? e3.message : String(e3)}`);
+        new import_obsidian20.Notice(`\u524A\u9664\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${e3 instanceof Error ? e3.message : String(e3)}`);
       });
     }).open();
   };
@@ -4073,7 +4190,7 @@ function TmpListView({ app }) {
         /* @__PURE__ */ u3("td", { children: e3.ext }),
         /* @__PURE__ */ u3("td", { class: "vt-tpl-nowrap", children: formatModified(e3.mtime) }),
         /* @__PURE__ */ u3("td", { class: "vt-tpl-nowrap", children: formatSize(e3.size) }),
-        /* @__PURE__ */ u3("td", { children: /* @__PURE__ */ u3("button", { type: "button", class: "vt-tpl-delete", "aria-label": `Delete ${e3.name}`, onClick: () => remove(e3), children: "Delete" }) })
+        /* @__PURE__ */ u3("td", { children: /* @__PURE__ */ u3("button", { type: "button", class: "vt-tpl-more", "aria-label": `More for ${e3.name}`, onClick: (ev) => more(ev, e3), children: /* @__PURE__ */ u3(Icon, { name: "more-horizontal" }) }) })
       ] }, e3.path)) })
     ] })
   ] });
@@ -4087,12 +4204,12 @@ var LIST_VIEWS = [
   // tmp/ のファイル（ADR-0045）。Markdown 以外も出す
   { type: "pkm-template-tmp-list", title: "Temporary files", icon: "folder-clock", component: TmpListView }
 ];
-var PkmTemplatePlugin = class extends import_obsidian20.Plugin {
+var PkmTemplatePlugin = class extends import_obsidian21.Plugin {
   manager;
   async onload() {
     this.manager = new TemplateManager(this.app);
     const openCreateModal = async () => {
-      const view = this.app.workspace.getActiveViewOfType(import_obsidian20.MarkdownView);
+      const view = this.app.workspace.getActiveViewOfType(import_obsidian21.MarkdownView);
       const linkEditor = view && view.getMode() === "source" && view.editor.hasFocus() ? view.editor : null;
       try {
         const templates = await this.manager.loadEnabledTemplates();
@@ -4133,7 +4250,7 @@ var PkmTemplatePlugin = class extends import_obsidian20.Plugin {
         if (!file || file.extension !== "md") return false;
         if (!checking) {
           const identifier = identifierFor(file.path, this.app.metadataCache.getFileCache(file)?.frontmatter);
-          void copyIdentifier(identifier, navigator.clipboard, (m3) => new import_obsidian20.Notice(m3));
+          void copyIdentifier(identifier, navigator.clipboard, (m3) => new import_obsidian21.Notice(m3));
         }
         return true;
       }
@@ -4153,11 +4270,11 @@ var PkmTemplatePlugin = class extends import_obsidian20.Plugin {
   }
   /** 一覧 View は左の固定ペインに開く（ADR-0033） */
   async openView(type) {
-    await openListView(this.app.workspace, type, { phone: import_obsidian20.Platform.isPhone });
+    await openListView(this.app.workspace, type, { phone: import_obsidian21.Platform.isPhone });
   }
   report(message, error) {
     if (error !== void 0) console.error(`pkm-template: ${message}`, error);
     const detail = error instanceof Error ? `: ${error.message}` : "";
-    new import_obsidian20.Notice(`${message}${detail}`);
+    new import_obsidian21.Notice(`${message}${detail}`);
   }
 };

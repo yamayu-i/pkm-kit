@@ -10,6 +10,7 @@
 - HTML の中のスクリプトは動かない。外部の画像・CSS・フォントは読み込まない（その部分は欠ける）
 - Vault の中の画像（HTML からの相対パスか、Vault ルートからのパス）は出る。1 枚 10MB まで。Vault の外を指すものは出ない
 - リンクを押すと、Vault の中のファイルはこのタブで Obsidian で開き、`https:` / `mailto:` は OS のブラウザ（メール）で開く。`#見出し` はその位置までスクロールする。それ以外（`javascript:`、`file:` など）は何もしない。見つからないファイルは通知で知らせる
+- タブの「…」とタブの見出しのメニューに Rename…（同じフォルダの中で名前を変える）・Copy vault path・Copy absolute path（PC だけ）を出す。題を押しての改名はできない
 - ライト / ダークは Obsidian のテーマに合わせる。トークン（`var(--vt-…)`）で書いた HTML はデザインルールの色と大きさになる。トークンを使わない HTML は、その HTML の色のまま出る
 
 ## ブラウザで開く
@@ -30,7 +31,7 @@
 
 ## 根拠
 
-[ADR-0037](../../../../src/docs/adr/0037-html-viewer.md)、[ADR-0044](../../../../src/docs/adr/0044-html-standalone-export.md)、[ADR-0117](../../../../src/docs/adr/0117-slides.md)、[ADR-0253](../../../../src/docs/adr/0253-html-open-in-browser.md)
+[ADR-0037](../../../../src/docs/adr/0037-html-viewer.md)、[ADR-0044](../../../../src/docs/adr/0044-html-standalone-export.md)、[ADR-0117](../../../../src/docs/adr/0117-slides.md)、[ADR-0253](../../../../src/docs/adr/0253-html-open-in-browser.md)、[ADR-0275](../../../../src/docs/adr/0275-tmp-and-html-file-actions.md)
 
 ## 入力と制約
 

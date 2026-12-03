@@ -52,7 +52,7 @@ function load(files: Record<string, unknown> = {}) {
 			notices.push(message);
 		}
 	};
-	const obsidian = { Plugin, FileView: class {}, TFile, Notice };
+	const obsidian = { Plugin, FileView: class {}, Modal: class {}, Setting: class {}, FileSystemAdapter: class {}, TFile, Notice };
 	const module = { exports: {} as { default: new () => { onload(): Promise<void> } } };
 	const required = new Set<string>();
 	const req = (name: string) => {
