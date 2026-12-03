@@ -134,4 +134,5 @@
 | [0264](0264-copy-identifier.md) | 承認 | 独自のヘッダーを持つノートに、AI に渡せる識別子をコピーするボタンとコマンドを置く |
 | [0271](0271-daily-share-copy.md) | 承認 | デイリーノートの振り返りとタスクの要約を、共有用の平文でコピーする |
 | [0273](0273-planner-next-and-calendar.md) | 承認 | Projects を Planner にし、Next の Project と単発の issue を Next と Calendar の枠で計画する |
+| [0275](0275-tmp-and-html-file-actions.md) | 承認 | Temporary files の一覧と HTML の View で、ファイルの改名とパスのコピーをする |
 <!-- adr-index:end -->
